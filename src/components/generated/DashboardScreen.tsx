@@ -1,0 +1,689 @@
+"use client";
+
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ArrowLeft, Plus, Bell, User, Filter, Grid3x3, Search, FileText, Lightbulb, Clock, CreditCard, Target, BookOpen, Users, Award, Briefcase, DollarSign, Brain, BarChart, TrendingUp, Star, Book, Trophy, Car, Compass, FileCheck, ClipboardList, UserCheck, Send, Home, Flame, GraduationCap, Calendar, Newspaper, Heart, Settings, ClipboardCheck, X, Info } from 'lucide-react';
+export interface DashboardScreenProps {
+  userName?: string;
+  onBack?: () => void;
+}
+export default function DashboardScreen({
+  userName = "Dylan",
+  onBack
+}: DashboardScreenProps) {
+  const [activeView, setActiveView] = useState<'home' | 'social' | 'aipal' | 'aipal-features' | 'discover'>('home');
+  const [onOffToggle, setOnOffToggle] = useState(true);
+
+  // Story data
+  const stories = [{
+    name: 'You',
+    image: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&h=150&fit=crop',
+    hasPlus: true
+  }, {
+    name: 'Alex Chen',
+    image: 'https://images.unsplash.com/photo-1527980965255-d3b416303d12?w=150&h=150&fit=crop'
+  }, {
+    name: 'Maya Rodri...',
+    image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop'
+  }, {
+    name: 'Jordan Kim',
+    image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop'
+  }, {
+    name: 'Sam Patel',
+    image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop',
+    initials: 'SP'
+  }, {
+    name: 'Taylor Swift',
+    image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop'
+  }] as any[];
+
+  // AI Pal action buttons
+  const aiPalActions = ['Help with math', 'Study plan', 'Explain photosynthesis', 'Resume tips', 'Scholarships'];
+
+  // AI Pal Features
+  const aiPalFeatures = [{
+    icon: <FileText className="w-5 h-5" />,
+    title: 'AI Resume Builder',
+    grade: 'Grade 9'
+  }, {
+    icon: <Lightbulb className="w-5 h-5" />,
+    title: 'AI Study Helper',
+    grade: 'Grade 9'
+  }, {
+    icon: <Clock className="w-5 h-5" />,
+    title: 'AI Time Management Coach',
+    grade: 'Grade 9'
+  }, {
+    icon: <CreditCard className="w-5 h-5" />,
+    title: 'Buy College Credits',
+    grade: 'Grade 9'
+  }, {
+    icon: <Compass className="w-5 h-5" />,
+    title: 'Career Explorer',
+    grade: 'Grade 9'
+  }, {
+    icon: <BookOpen className="w-5 h-5" />,
+    title: 'Class Recommender',
+    grade: 'Grade 9'
+  }] as any[];
+  return <div className="h-screen w-screen bg-black text-white flex overflow-hidden">
+      {/* Left Sidebar */}
+      <div className="w-64 bg-black border-r border-gray-800 flex flex-col p-6">
+        {/* Logo/Brand - Hide when Home or Discover is active */}
+        {activeView !== 'home' && activeView !== 'discover' && (
+          <div className="mb-10">
+            <h1 className="text-2xl font-bold text-white" style={{
+            fontFamily: 'cursive'
+          }}>
+              StudentQuest
+            </h1>
+          </div>
+        )}
+        
+        {/* Navigation */}
+        <nav className="flex-1 space-y-2">
+          <button onClick={() => setActiveView('home')} className={`w-full flex items-center gap-4 px-3 py-3 rounded-lg transition-colors ${activeView === 'home' ? 'bg-gray-900' : 'hover:bg-gray-900'}`}>
+            <Home className="w-6 h-6" />
+            <span className={`text-base ${activeView === 'home' ? 'font-bold' : 'font-medium'}`}>
+              Home
+            </span>
+          </button>
+          
+          <button onClick={() => setActiveView('social')} className={`w-full flex items-center gap-4 px-3 py-3 rounded-lg transition-colors ${activeView === 'social' ? 'bg-gray-900' : 'hover:bg-gray-900'}`}>
+            <Flame className="w-6 h-6" />
+            <span className={`text-base ${activeView === 'social' ? 'font-bold' : 'font-medium'}`}>
+              Social
+            </span>
+          </button>
+          
+          <button onClick={() => setActiveView('aipal')} className={`w-full flex items-center gap-4 px-3 py-3 rounded-lg transition-colors ${activeView === 'aipal' || activeView === 'aipal-features' ? 'bg-gray-900' : 'hover:bg-gray-900'}`}>
+            <Brain className="w-6 h-6" />
+            <span className={`text-base ${activeView === 'aipal' || activeView === 'aipal-features' ? 'font-bold' : 'font-medium'}`}>
+              AI Pal
+            </span>
+          </button>
+          
+          <button onClick={() => setActiveView('discover')} className={`w-full flex items-center gap-4 px-3 py-3 rounded-lg transition-colors ${activeView === 'discover' ? 'bg-gray-900' : 'hover:bg-gray-900'}`}>
+            <Target className="w-6 h-6" />
+            <span className={`text-base ${activeView === 'discover' ? 'font-bold' : 'font-medium'}`}>
+              Discover
+            </span>
+          </button>
+          
+          <button className="w-full flex items-center gap-4 px-3 py-3 text-white hover:bg-gray-900 rounded-lg transition-colors">
+            <User className="w-6 h-6" />
+            <span className="text-base font-medium">Profile</span>
+          </button>
+        </nav>
+        
+        {/* Logout at bottom */}
+        <button onClick={onBack} className="w-full flex items-center gap-4 px-3 py-3 text-white hover:bg-gray-900 rounded-lg transition-colors mt-auto">
+          <ArrowLeft className="w-6 h-6" />
+          <span className="text-base font-medium">Logout</span>
+        </button>
+      </div>
+
+      {/* Main Content Area */}
+      <div className="flex-1 overflow-y-auto bg-black">
+        <AnimatePresence mode="wait">
+          {/* Home View */}
+          {activeView === 'home' && <motion.div key="home" initial={{
+          opacity: 0
+        }} animate={{
+          opacity: 1
+        }} exit={{
+          opacity: 0
+        }} className="w-full px-8 py-8">
+              {/* Header */}
+              <div className="flex items-center justify-between mb-10">
+                <div className="flex items-center gap-4">
+                  <GraduationCap className="w-10 h-10 text-blue-500" />
+                  <div>
+                    <h1 className="text-3xl font-bold text-white">Home</h1>
+                    <div className="h-1.5 w-24 bg-blue-500 mt-2"></div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Flame className="w-7 h-7 text-blue-500" />
+                  <span className="text-xl font-semibold text-white">4</span>
+                </div>
+              </div>
+
+              {/* Days of Week Row */}
+              <div className="flex items-center gap-6 mb-10 overflow-x-auto pb-2">
+                <button className="flex flex-col items-center gap-3 flex-shrink-0">
+                  <span className="text-sm text-gray-400 font-medium">WED</span>
+                  <div className="w-14 h-14 rounded-full bg-blue-500 flex items-center justify-center">
+                    <span className="text-white font-bold text-lg">3</span>
+                  </div>
+                </button>
+                <button className="flex flex-col items-center gap-3 flex-shrink-0">
+                  <span className="text-sm text-gray-400 font-medium">THU</span>
+                  <div className="w-14 h-14 rounded-full bg-gray-700 flex items-center justify-center">
+                    <span className="text-white font-bold text-lg">4</span>
+                  </div>
+                </button>
+                <button className="flex flex-col items-center gap-3 flex-shrink-0">
+                  <span className="text-sm text-gray-400 font-medium">FRI</span>
+                  <div className="w-14 h-14 rounded-full bg-gray-700 flex items-center justify-center">
+                    <span className="text-white font-bold text-lg">5</span>
+                  </div>
+                </button>
+                <button className="flex flex-col items-center gap-3 flex-shrink-0">
+                  <span className="text-sm text-gray-400 font-medium">SAT</span>
+                  <div className="w-14 h-14 rounded-full bg-gray-700 flex items-center justify-center">
+                    <span className="text-white font-bold text-lg">6</span>
+                  </div>
+                </button>
+                <button className="flex flex-col items-center gap-3 flex-shrink-0">
+                  <span className="text-sm text-gray-400 font-medium">SUN</span>
+                  <div className="w-14 h-14 rounded-full bg-gray-700 flex items-center justify-center">
+                    <span className="text-white font-bold text-lg">7</span>
+                  </div>
+                </button>
+                <button className="flex flex-col items-center gap-3 flex-shrink-0">
+                  <Calendar className="w-7 h-7 text-gray-400" />
+                  <div className="w-14 h-14 rounded-full bg-gray-700 flex items-center justify-center">
+                    <Clock className="w-6 h-6 text-gray-400" />
+                  </div>
+                </button>
+              </div>
+
+              {/* Daily Pulse and Student OVR Buttons */}
+              <div className="flex gap-6 mb-10">
+                <button className="flex-1 flex items-center gap-4 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors">
+                  <Newspaper className="w-7 h-7 text-blue-500" />
+                  <span className="text-lg text-white font-medium">Daily Pulse</span>
+                </button>
+                <button className="flex-1 flex items-center gap-4 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors">
+                  <Trophy className="w-7 h-7 text-blue-500" />
+                  <span className="text-lg text-white font-medium">Student OVR</span>
+                </button>
+              </div>
+
+              {/* Tasks Section */}
+              <div className="mb-6">
+                <h2 className="text-2xl font-bold text-white mb-6">Tasks</h2>
+                <div className="space-y-4">
+                  <button className="w-full flex items-center gap-5 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                    <GraduationCap className="w-7 h-7 text-blue-500" />
+                    <span className="text-lg text-white font-medium">Connect Academic Portal</span>
+                  </button>
+                  <button className="w-full flex items-center gap-5 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                    <Users className="w-7 h-7 text-blue-500" />
+                    <span className="text-lg text-white font-medium">Link Digital Classroom</span>
+                  </button>
+                  <button className="w-full flex items-center gap-5 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                    <Settings className="w-7 h-7 text-blue-500" />
+                    <span className="text-lg text-white font-medium">Set Academic Goals</span>
+                  </button>
+                  <button className="w-full flex items-center gap-5 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                    <Heart className="w-7 h-7 text-blue-500" />
+                    <span className="text-lg text-white font-medium">Track Service Hours</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>}
+
+          {/* Social View */}
+          {activeView === 'social' && <motion.div key="social" initial={{
+          opacity: 0
+        }} animate={{
+          opacity: 1
+        }} exit={{
+          opacity: 0
+        }} className="w-full">
+              {/* Header */}
+              <div className="border-b border-gray-800 px-6 py-4">
+                <div className="max-w-3xl mx-auto flex items-center justify-between">
+                  <h2 className="text-2xl font-bold">Social</h2>
+                  <div className="flex items-center gap-3">
+                    <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                      <Plus className="w-6 h-6" />
+                    </button>
+                    <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                      <Bell className="w-6 h-6" />
+                    </button>
+                    <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                      <User className="w-6 h-6" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Stories Row */}
+              <div className="border-b border-gray-800 p-6">
+                <div className="max-w-3xl mx-auto flex gap-4 overflow-x-auto">
+                  {stories.map((story, i) => <div key={i} className="flex flex-col items-center gap-2 flex-shrink-0">
+                      <div className="relative">
+                        <div className={`w-16 h-16 rounded-full p-0.5 ${i === 0 ? 'bg-gray-700' : 'bg-gradient-to-tr from-yellow-400 via-red-500 to-pink-500'}`}>
+                          <div className="w-full h-full rounded-full border-2 border-black overflow-hidden bg-gray-800 flex items-center justify-center">
+                            {story.initials ? <span className="text-white font-bold text-lg">{story.initials}</span> : <img src={story.image} alt={story.name} className="w-full h-full object-cover" />}
+                          </div>
+                        </div>
+                        {story.hasPlus && <div className="absolute bottom-0 right-0 w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center border-2 border-black">
+                            <Plus className="w-3 h-3 text-white" />
+                          </div>}
+                      </div>
+                      <span className="text-xs text-white">{story.name}</span>
+                    </div>)}
+                </div>
+              </div>
+
+              {/* Feed Content */}
+              <div className="max-w-2xl mx-auto py-6">
+                {/* Post */}
+                <div className="bg-black mb-6">
+                  {/* Post Header */}
+                  <div className="flex items-center justify-between p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-yellow-400 via-red-500 to-pink-500 p-0.5">
+                        <div className="w-full h-full rounded-full border-2 border-black bg-gray-800"></div>
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-white">longevityxlab</span>
+                          <span className="text-gray-500">•</span>
+                          <span className="text-sm text-gray-400">2h</span>
+                        </div>
+                      </div>
+                    </div>
+                    <button className="text-white">
+                      <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <circle cx="12" cy="5" r="1.5" />
+                        <circle cx="12" cy="12" r="1.5" />
+                        <circle cx="12" cy="19" r="1.5" />
+                      </svg>
+                    </button>
+                  </div>
+                  
+                  {/* Post Image */}
+                  <div className="relative w-full aspect-square bg-gradient-to-br from-yellow-600 to-orange-400">
+                    <img src="https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=800&h=800&fit=crop" alt="Post content" className="w-full h-full object-cover" />
+                  </div>
+                  
+                  {/* Post Actions */}
+                  <div className="p-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-4">
+                        <button className="hover:text-gray-400 transition-colors">
+                          <svg className="w-7 h-7" fill="none" stroke="white" strokeWidth="2" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                          </svg>
+                        </button>
+                        <button className="hover:text-gray-400 transition-colors">
+                          <svg className="w-7 h-7" fill="none" stroke="white" strokeWidth="2" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                          </svg>
+                        </button>
+                        <button className="hover:text-gray-400 transition-colors">
+                          <Send className="w-6 h-6 text-white" />
+                        </button>
+                      </div>
+                      <button className="hover:text-gray-400 transition-colors">
+                        <svg className="w-6 h-6" fill="none" stroke="white" strokeWidth="2" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                        </svg>
+                      </button>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold text-white">1,234 likes</p>
+                      <p className="text-sm text-white">
+                        <span className="font-semibold">longevityxlab</span>{' '}
+                        <span className="text-white">Discover the power of education with StudentQuest 📚✨</span>
+                      </p>
+                      <button className="text-sm text-gray-400">View all 48 comments</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>}
+
+          {/* Discover View */}
+          {activeView === 'discover' && <motion.div key="discover" initial={{
+          opacity: 0
+        }} animate={{
+          opacity: 1
+        }} exit={{
+          opacity: 0
+        }} className="w-full px-10 py-10">
+              {/* Header */}
+              <div className="flex items-center justify-between mb-12">
+                <ClipboardCheck className="w-8 h-8 text-white" />
+                <h1 className="text-4xl font-bold text-white">Discover</h1>
+                <Heart className="w-8 h-8 text-white" />
+              </div>
+
+              {/* AI Assistant Recommendation */}
+              <div className="mb-12 max-w-3xl mx-auto">
+                <div className="relative">
+                  <div className="border-2 border-blue-500 bg-black rounded-3xl px-8 py-6 mb-8">
+                    <p className="text-white text-xl">Princeton is worth considering— some aspects fit, others less so.</p>
+                  </div>
+                  {/* Robot Character */}
+                  <div className="flex justify-center mb-10">
+                    <div className="relative w-48 h-48 flex items-center justify-center">
+                      <svg 
+                        width="192" 
+                        height="192" 
+                        viewBox="0 0 192 192" 
+                        fill="none" 
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-full h-full"
+                      >
+                        {/* Background */}
+                        <rect width="192" height="192" fill="#000000" />
+                        
+                        {/* Academic Gown */}
+                        <path 
+                          d="M 40 140 L 40 180 L 152 180 L 152 140 L 96 120 Z" 
+                          fill="#1E3A8A" 
+                          stroke="#0F172A" 
+                          strokeWidth="2"
+                        />
+                        {/* V-neck collar */}
+                        <path 
+                          d="M 80 140 L 96 130 L 112 140 Z" 
+                          fill="#1E3A8A" 
+                          stroke="#0F172A" 
+                          strokeWidth="2"
+                        />
+                        
+                        {/* Robot Head - White oval */}
+                        <ellipse 
+                          cx="96" 
+                          cy="100" 
+                          rx="50" 
+                          ry="45" 
+                          fill="#FFFFFF" 
+                          stroke="#1E3A8A" 
+                          strokeWidth="3"
+                        />
+                        
+                        {/* Inner face area - Dark blue */}
+                        <ellipse 
+                          cx="96" 
+                          cy="100" 
+                          rx="42" 
+                          ry="38" 
+                          fill="#1E3A8A"
+                        />
+                        
+                        {/* Left Eye - Bright blue */}
+                        <circle 
+                          cx="82" 
+                          cy="92" 
+                          r="8" 
+                          fill="#3B82F6"
+                        />
+                        
+                        {/* Right Eye - Bright blue */}
+                        <circle 
+                          cx="110" 
+                          cy="92" 
+                          r="8" 
+                          fill="#3B82F6"
+                        />
+                        
+                        {/* Smile - Curved dark blue line */}
+                        <path 
+                          d="M 78 110 Q 96 120 114 110" 
+                          stroke="#0F172A" 
+                          strokeWidth="3" 
+                          fill="none" 
+                          strokeLinecap="round"
+                        />
+                        
+                        {/* Graduation Cap */}
+                        <rect 
+                          x="66" 
+                          y="50" 
+                          width="60" 
+                          height="20" 
+                          fill="#1E3A8A" 
+                          stroke="#0F172A" 
+                          strokeWidth="2"
+                          rx="2"
+                        />
+                        <rect 
+                          x="70" 
+                          y="30" 
+                          width="52" 
+                          height="8" 
+                          fill="#1E3A8A" 
+                          stroke="#0F172A" 
+                          strokeWidth="2"
+                        />
+                        
+                        {/* Yellow Tassel */}
+                        <line 
+                          x1="66" 
+                          y1="60" 
+                          x2="66" 
+                          y2="75" 
+                          stroke="#FCD34D" 
+                          strokeWidth="3" 
+                          strokeLinecap="round"
+                        />
+                        <circle 
+                          cx="66" 
+                          cy="75" 
+                          r="3" 
+                          fill="#FCD34D"
+                        />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Princeton University Card */}
+              <div className="mb-12 max-w-3xl mx-auto">
+                <div className="bg-transparent rounded-3xl p-10 relative">
+                  <h2 className="text-3xl font-bold text-white mb-8">Princeton</h2>
+                  
+                  {/* Princeton Shield */}
+                  <div className="flex justify-center mb-8">
+                    <div className="relative w-64 h-72">
+                      <svg viewBox="0 0 200 240" className="w-full h-full" style={{ opacity: 0.5 }}>
+                        {/* Bottom orange section */}
+                        <rect x="0" y="120" width="200" height="120" fill="#FF8C00" />
+                        {/* Top black section */}
+                        <rect x="0" y="0" width="200" height="120" fill="#000000" />
+                        {/* Chevron pointing up */}
+                        <path d="M 0 240 L 100 140 L 200 240 Z" fill="#000000" />
+                        {/* Open book */}
+                        <g transform="translate(60, 40)">
+                          {/* Book base */}
+                          <rect x="20" y="30" width="100" height="50" fill="#FFFFFF" rx="2" />
+                          {/* Left page text */}
+                          <text x="30" y="50" fill="#000000" fontSize="10" fontFamily="serif" fontWeight="bold">
+                            <tspan x="30" dy="0">VET</tspan>
+                            <tspan x="30" dy="12">TES</tspan>
+                            <tspan x="30" dy="12">EN</tspan>
+                          </text>
+                          {/* Right page text */}
+                          <text x="80" y="50" fill="#000000" fontSize="10" fontFamily="serif" fontWeight="bold">
+                            <tspan x="80" dy="0">NOV</tspan>
+                            <tspan x="80" dy="12">TAM</tspan>
+                            <tspan x="80" dy="12">TVM</tspan>
+                          </text>
+                        </g>
+                      </svg>
+                    </div>
+                  </div>
+                  
+                  {/* Info Icon */}
+                  <div className="absolute bottom-8 right-8">
+                    <div className="w-10 h-10 rounded-full bg-white/70 flex items-center justify-center shadow-lg">
+                      <Info className="w-6 h-6 text-black" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center justify-center gap-10">
+                <button className="w-24 h-24 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center transition-colors shadow-lg">
+                  <X className="w-12 h-12 text-white" />
+                </button>
+                <button className="w-24 h-24 rounded-full bg-green-500 hover:bg-green-600 flex items-center justify-center transition-colors shadow-lg">
+                  <Heart className="w-12 h-12 text-white fill-white" />
+                </button>
+              </div>
+            </motion.div>}
+
+          {/* AI Pal View */}
+          {activeView === 'aipal' && <motion.div key="aipal" initial={{
+          opacity: 0
+        }} animate={{
+          opacity: 1
+        }} exit={{
+          opacity: 0
+        }} className="w-full h-full flex flex-col">
+              {/* Header */}
+              <div className="border-b border-gray-800 px-6 py-4">
+                <div className="max-w-4xl mx-auto flex items-center justify-between">
+                  {/* On/Off Toggle */}
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setOnOffToggle(true)} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${onOffToggle ? 'bg-white text-black' : 'text-gray-400 hover:text-white'}`}>
+                      On
+                    </button>
+                    <button onClick={() => setOnOffToggle(false)} className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${!onOffToggle ? 'bg-white text-black' : 'text-gray-400 hover:text-white'}`}>
+                      Off
+                    </button>
+                  </div>
+
+                  <h2 className="text-2xl font-bold absolute left-1/2 transform -translate-x-1/2">AI Pal</h2>
+                  
+                  <div className="flex items-center gap-3">
+                    <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                      <User className="w-6 h-6" />
+                    </button>
+                    <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Main Content - Centered Emoji */}
+              <div className="flex-1 flex flex-col items-center justify-center p-6">
+                <button onClick={() => setActiveView('aipal-features')} className="relative group">
+                  <div className="w-48 h-48 rounded-full border-4 border-blue-500 flex items-center justify-center bg-black hover:border-blue-400 transition-colors">
+                    <span className="text-8xl">🧑‍🎓</span>
+                  </div>
+                </button>
+                <p className="mt-6 text-xl font-medium">Hi {userName}</p>
+              </div>
+
+              {/* Bottom Action Buttons */}
+              <div className="border-t border-gray-800 p-6">
+                <div className="max-w-4xl mx-auto flex gap-3 overflow-x-auto pb-2">
+                  {aiPalActions.map((action, i) => <button key={i} className="px-6 py-2.5 bg-gray-900 hover:bg-gray-800 rounded-full text-sm font-medium whitespace-nowrap transition-colors">
+                      {action}
+                    </button>)}
+                </div>
+              </div>
+
+              {/* Input Bar */}
+              <div className="border-t border-gray-800 p-4">
+                <div className="max-w-4xl mx-auto flex items-center gap-3">
+                  <input type="text" placeholder="Ask anything..." className="flex-1 bg-gray-900 text-white placeholder-gray-400 px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <button className="p-3 bg-blue-500 hover:bg-blue-600 rounded-lg transition-colors">
+                    <Send className="w-5 h-5 text-white" />
+                  </button>
+                </div>
+              </div>
+            </motion.div>}
+
+          {/* AI Pal Features View */}
+          {activeView === 'aipal-features' && <motion.div key="aipal-features" initial={{
+          opacity: 0
+        }} animate={{
+          opacity: 1
+        }} exit={{
+          opacity: 0
+        }} className="w-full h-full flex">
+              {/* Left Sidebar - Recent Activity & Features */}
+              <div className="w-80 border-r border-gray-800 flex flex-col h-full overflow-y-auto">
+                {/* Header */}
+                <div className="p-4 border-b border-gray-800 flex items-center gap-3">
+                  <button onClick={() => setActiveView('aipal')} className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                    <ArrowLeft className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Recent Activity */}
+                <div className="p-4 border-b border-gray-800">
+                  <h3 className="text-sm font-bold mb-4">Recent Activity</h3>
+                  <div className="space-y-2">
+                    <div className="p-3 bg-gray-900 rounded-xl border-2 border-blue-500">
+                      <div className="flex items-center gap-3 mb-2">
+                        <div className="w-10 h-10 bg-blue-500/20 rounded-lg flex items-center justify-center">
+                          <FileText className="w-5 h-5 text-blue-400" />
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-sm font-semibold">AI Resume Buil...</p>
+                          <p className="text-xs text-gray-400">1220 hr 34 min ago</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* All Features */}
+                <div className="p-4 flex-1">
+                  <h3 className="text-sm font-bold mb-4">All Features</h3>
+                  <div className="space-y-2">
+                    {aiPalFeatures.map((feature, i) => <div key={i} className="flex items-center justify-between p-3 hover:bg-gray-900 rounded-lg transition-colors cursor-pointer group">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 bg-blue-500/20 rounded-full flex items-center justify-center text-blue-400 border-2 border-blue-500">
+                            {feature.icon}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold">{feature.title}</p>
+                            <p className="text-xs text-gray-400">{feature.grade}</p>
+                          </div>
+                        </div>
+                        <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors opacity-0 group-hover:opacity-100">
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                          </svg>
+                        </button>
+                      </div>)}
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Content Area */}
+              <div className="flex-1 flex flex-col">
+                {/* Header */}
+                <div className="border-b border-gray-800 px-6 py-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-2xl font-bold">AI Pal</h2>
+                    <div className="flex items-center gap-3">
+                      <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                        <Filter className="w-5 h-5" />
+                      </button>
+                      <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                        <Grid3x3 className="w-5 h-5" />
+                      </button>
+                      <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                        <Search className="w-5 h-5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Empty State / Content */}
+                <div className="flex-1 bg-black"></div>
+              </div>
+            </motion.div>}
+        </AnimatePresence>
+      </div>
+    </div>;
+}
