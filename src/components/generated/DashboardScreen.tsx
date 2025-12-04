@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Plus, Bell, User, Filter, Grid3x3, Search, FileText, Lightbulb, Clock, CreditCard, Target, BookOpen, Users, Award, Briefcase, DollarSign, Brain, BarChart, TrendingUp, Star, Book, Trophy, Car, Compass, FileCheck, ClipboardList, UserCheck, Send, Home, Flame, GraduationCap, Calendar, Newspaper, Heart, Settings, ClipboardCheck, X, Info } from 'lucide-react';
+import { ArrowLeft, Plus, Bell, User, Filter, Grid3x3, Search, FileText, Lightbulb, Clock, CreditCard, Target, BookOpen, Users, Award, Briefcase, DollarSign, Brain, BarChart, TrendingUp, Star, Book, Trophy, Car, Compass, FileCheck, ClipboardList, UserCheck, Send, Home, Flame, GraduationCap, Calendar, Newspaper, Heart, Settings, ClipboardCheck, X, Info, UserPlus, MoreHorizontal, MessageCircle, ChevronDown, Film, Tag, Laptop, Mic, Sparkles, Smartphone, Rocket, Megaphone, ExternalLink, Bookmark, Lock, Eye, EyeOff, Building2, Link2, Shield, MessageSquare, PenTool, Check } from 'lucide-react';
 export interface DashboardScreenProps {
   userName?: string;
   onBack?: () => void;
@@ -11,8 +11,22 @@ export default function DashboardScreen({
   userName = "Dylan",
   onBack
 }: DashboardScreenProps) {
-  const [activeView, setActiveView] = useState<'home' | 'social' | 'aipal' | 'aipal-features' | 'discover'>('home');
+  const [activeView, setActiveView] = useState<'home' | 'social' | 'aipal' | 'aipal-features' | 'discover' | 'profile' | 'daily-pulse' | 'student-ovr'>('home');
+  const [profileTab, setProfileTab] = useState<'posts' | 'liked'>('posts');
   const [onOffToggle, setOnOffToggle] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [showGradingModal, setShowGradingModal] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [selectedPlatform, setSelectedPlatform] = useState('PowerSchool');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showClassroomModal, setShowClassroomModal] = useState(false);
+  const [showClassroomPassword, setShowClassroomPassword] = useState(false);
+  const [selectedClassroomPlatform, setSelectedClassroomPlatform] = useState('Google Classroom');
+  const [classroomUsername, setClassroomUsername] = useState('');
+  const [classroomPassword, setClassroomPassword] = useState('');
+  const [showGoalsModal, setShowGoalsModal] = useState(false);
+  const [goals, setGoals] = useState(['', '', '', '', '', '']);
 
   // Story data
   const stories = [{
@@ -69,16 +83,14 @@ export default function DashboardScreen({
   return <div className="h-screen w-screen bg-black text-white flex overflow-hidden">
       {/* Left Sidebar */}
       <div className="w-64 bg-black border-r border-gray-800 flex flex-col p-6">
-        {/* Logo/Brand - Hide when Home or Discover is active */}
-        {activeView !== 'home' && activeView !== 'discover' && (
-          <div className="mb-10">
-            <h1 className="text-2xl font-bold text-white" style={{
-            fontFamily: 'cursive'
-          }}>
-              StudentQuest
-            </h1>
-          </div>
-        )}
+        {/* Logo/Brand - Always visible */}
+        <div className="mb-10">
+          <h1 className="text-2xl font-bold text-white" style={{
+          fontFamily: 'cursive'
+        }}>
+            StudentQuest
+          </h1>
+        </div>
         
         {/* Navigation */}
         <nav className="flex-1 space-y-2">
@@ -110,9 +122,11 @@ export default function DashboardScreen({
             </span>
           </button>
           
-          <button className="w-full flex items-center gap-4 px-3 py-3 text-white hover:bg-gray-900 rounded-lg transition-colors">
+          <button onClick={() => setActiveView('profile')} className={`w-full flex items-center gap-4 px-3 py-3 rounded-lg transition-colors ${activeView === 'profile' ? 'bg-gray-900' : 'hover:bg-gray-900'}`}>
             <User className="w-6 h-6" />
-            <span className="text-base font-medium">Profile</span>
+            <span className={`text-base ${activeView === 'profile' ? 'font-bold' : 'font-medium'}`}>
+              Profile
+            </span>
           </button>
         </nav>
         
@@ -140,17 +154,16 @@ export default function DashboardScreen({
                   <GraduationCap className="w-10 h-10 text-blue-500" />
                   <div>
                     <h1 className="text-3xl font-bold text-white">Home</h1>
-                    <div className="h-1.5 w-24 bg-blue-500 mt-2"></div>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <Flame className="w-7 h-7 text-blue-500" />
+                  <Flame className="w-7 h-7 text-blue-500 fill-blue-500" />
                   <span className="text-xl font-semibold text-white">4</span>
                 </div>
               </div>
 
-              {/* Days of Week Row */}
-              <div className="flex items-center gap-6 mb-10 overflow-x-auto pb-2">
+              {/* Days of Week Row - Centered and moved left */}
+              <div className="flex items-center gap-6 mb-10 overflow-x-auto pb-2 justify-start max-w-4xl">
                 <button className="flex flex-col items-center gap-3 flex-shrink-0">
                   <span className="text-sm text-gray-400 font-medium">WED</span>
                   <div className="w-14 h-14 rounded-full bg-blue-500 flex items-center justify-center">
@@ -175,27 +188,24 @@ export default function DashboardScreen({
                     <span className="text-white font-bold text-lg">6</span>
                   </div>
                 </button>
-                <button className="flex flex-col items-center gap-3 flex-shrink-0">
+                <button className="flex flex-col items-center gap-3 flex-shrink-0 relative">
                   <span className="text-sm text-gray-400 font-medium">SUN</span>
-                  <div className="w-14 h-14 rounded-full bg-gray-700 flex items-center justify-center">
-                    <span className="text-white font-bold text-lg">7</span>
-                  </div>
-                </button>
-                <button className="flex flex-col items-center gap-3 flex-shrink-0">
-                  <Calendar className="w-7 h-7 text-gray-400" />
-                  <div className="w-14 h-14 rounded-full bg-gray-700 flex items-center justify-center">
-                    <Clock className="w-6 h-6 text-gray-400" />
+                  <div className="flex items-center gap-2">
+                    <div className="w-14 h-14 rounded-full bg-gray-700 flex items-center justify-center">
+                      <span className="text-white font-bold text-lg">7</span>
+                    </div>
+                    <Calendar className="w-6 h-6 text-gray-400" />
                   </div>
                 </button>
               </div>
 
               {/* Daily Pulse and Student OVR Buttons */}
               <div className="flex gap-6 mb-10">
-                <button className="flex-1 flex items-center gap-4 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors">
+                <button onClick={() => setActiveView('daily-pulse')} className="flex-1 flex items-center gap-4 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors">
                   <Newspaper className="w-7 h-7 text-blue-500" />
                   <span className="text-lg text-white font-medium">Daily Pulse</span>
                 </button>
-                <button className="flex-1 flex items-center gap-4 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors">
+                <button onClick={() => setActiveView('student-ovr')} className="flex-1 flex items-center gap-4 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors">
                   <Trophy className="w-7 h-7 text-blue-500" />
                   <span className="text-lg text-white font-medium">Student OVR</span>
                 </button>
@@ -205,15 +215,15 @@ export default function DashboardScreen({
               <div className="mb-6">
                 <h2 className="text-2xl font-bold text-white mb-6">Tasks</h2>
                 <div className="space-y-4">
-                  <button className="w-full flex items-center gap-5 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                  <button onClick={() => setShowGradingModal(true)} className="w-full flex items-center gap-5 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
                     <GraduationCap className="w-7 h-7 text-blue-500" />
                     <span className="text-lg text-white font-medium">Connect Academic Portal</span>
                   </button>
-                  <button className="w-full flex items-center gap-5 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                  <button onClick={() => setShowClassroomModal(true)} className="w-full flex items-center gap-5 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
                     <Users className="w-7 h-7 text-blue-500" />
                     <span className="text-lg text-white font-medium">Link Digital Classroom</span>
                   </button>
-                  <button className="w-full flex items-center gap-5 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                  <button onClick={() => setShowGoalsModal(true)} className="w-full flex items-center gap-5 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
                     <Settings className="w-7 h-7 text-blue-500" />
                     <span className="text-lg text-white font-medium">Set Academic Goals</span>
                   </button>
@@ -221,6 +231,387 @@ export default function DashboardScreen({
                     <Heart className="w-7 h-7 text-blue-500" />
                     <span className="text-lg text-white font-medium">Track Service Hours</span>
                   </button>
+                </div>
+              </div>
+            </motion.div>}
+
+          {/* Daily Pulse View */}
+          {activeView === 'daily-pulse' && <motion.div key="daily-pulse" initial={{
+          opacity: 0
+        }} animate={{
+          opacity: 1
+        }} exit={{
+          opacity: 0
+        }} className="w-full px-8 py-8 bg-black">
+              {/* Header */}
+              <div className="flex items-center justify-between mb-8">
+                <div className="flex items-center gap-4">
+                  <button onClick={() => setActiveView('home')} className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                    <ArrowLeft className="w-6 h-6 text-white" />
+                  </button>
+                  <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                    <Search className="w-6 h-6 text-white" />
+                  </button>
+                </div>
+                <h1 className="text-2xl font-bold text-white">Daily Pulse</h1>
+                <div className="flex items-center gap-3">
+                  <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                    <Bookmark className="w-6 h-6 text-white" />
+                  </button>
+                  <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                    <Filter className="w-6 h-6 text-white" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Category Navigation Bar */}
+              <div className="mb-8 overflow-x-auto pb-2">
+                <div className="flex items-center gap-3">
+                  {['All', 'Sports', 'School Policy', 'Clubs', 'Academics', 'Events'].map((category) => (
+                    <button
+                      key={category}
+                      onClick={() => setSelectedCategory(category)}
+                      className={`px-6 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
+                        selectedCategory === category
+                          ? 'bg-purple-600 text-white'
+                          : 'bg-gray-900 text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      {category}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Article List */}
+              <div className="space-y-4">
+                {/* Article 1 */}
+                <div className="flex items-start gap-4 p-4 bg-gray-900 rounded-xl hover:bg-gray-800 transition-colors">
+                  <div className="flex-shrink-0">
+                    <div className="w-20 h-20 rounded-lg bg-gradient-to-br from-orange-500 to-red-600 overflow-hidden">
+                      <img src="https://images.unsplash.com/photo-1519861531473-9200262c5f09?w=200&h=200&fit=crop" alt="Basketball" className="w-full h-full object-cover" />
+                    </div>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-bold text-white mb-1">Panthers edge Jayhawks in overtime thriller</h3>
+                    <p className="text-sm text-gray-400">2h ago</p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                      <Bookmark className="w-5 h-5 text-gray-400" />
+                    </button>
+                    <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                      <Send className="w-5 h-5 text-gray-400" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Article 2 */}
+                <div className="flex items-start gap-4 p-4 bg-gray-900 rounded-xl hover:bg-gray-800 transition-colors">
+                  <div className="flex-shrink-0">
+                    <div className="w-20 h-20 rounded-lg bg-gradient-to-br from-orange-400 to-pink-600 overflow-hidden">
+                      <img src="https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?w=200&h=200&fit=crop" alt="Volleyball" className="w-full h-full object-cover" />
+                    </div>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-bold text-white mb-1">Lady Panthers volleyball sweeps quarterfinals with dominant performance</h3>
+                    <p className="text-sm text-gray-400">3h ago</p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                      <Bookmark className="w-5 h-5 text-gray-400" />
+                    </button>
+                    <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                      <Send className="w-5 h-5 text-gray-400" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Article 3 */}
+                <div className="flex items-start gap-4 p-4 bg-gray-900 rounded-xl hover:bg-gray-800 transition-colors">
+                  <div className="flex-shrink-0">
+                    <div className="w-20 h-20 rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 overflow-hidden">
+                      <img src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=200&h=200&fit=crop" alt="Classroom" className="w-full h-full object-cover" />
+                    </div>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-bold text-white mb-1">New cell phone policy pilot launches next semester</h3>
+                    <p className="text-sm text-gray-400">4h ago</p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                      <Bookmark className="w-5 h-5 text-gray-400" />
+                    </button>
+                    <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                      <Send className="w-5 h-5 text-gray-400" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Article 4 */}
+                <div className="flex items-start gap-4 p-4 bg-gray-900 rounded-xl hover:bg-gray-800 transition-colors">
+                  <div className="flex-shrink-0">
+                    <div className="w-20 h-20 rounded-lg bg-gradient-to-br from-purple-500 to-indigo-600 overflow-hidden">
+                      <img src="https://images.unsplash.com/photo-1518770660439-4636190af475?w=200&h=200&fit=crop" alt="Robotics" className="w-full h-full object-cover" />
+                    </div>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-bold text-white mb-1">Robotics team advances to state finals with perfect run</h3>
+                    <p className="text-sm text-gray-400">1h ago</p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                      <Bookmark className="w-5 h-5 text-gray-400" />
+                    </button>
+                    <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                      <Send className="w-5 h-5 text-gray-400" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Article 5 */}
+                <div className="flex items-start gap-4 p-4 bg-gray-900 rounded-xl hover:bg-gray-800 transition-colors">
+                  <div className="flex-shrink-0">
+                    <div className="w-20 h-20 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 overflow-hidden">
+                      <img src="https://images.unsplash.com/photo-1455390582262-044cdead277a?w=200&h=200&fit=crop" alt="Writing" className="w-full h-full object-cover" />
+                    </div>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-bold text-white mb-1">AP exam registration closes Friday with late fees after deadline</h3>
+                    <p className="text-sm text-gray-400">7h ago</p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                      <Bookmark className="w-5 h-5 text-gray-400" />
+                    </button>
+                    <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                      <Send className="w-5 h-5 text-gray-400" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Article 6 */}
+                <div className="flex items-start gap-4 p-4 bg-gray-900 rounded-xl hover:bg-gray-800 transition-colors">
+                  <div className="flex-shrink-0">
+                    <div className="w-20 h-20 rounded-lg bg-gradient-to-br from-green-500 to-teal-600 overflow-hidden">
+                      <img src="https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=200&h=200&fit=crop" alt="College" className="w-full h-full object-cover" />
+                    </div>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-bold text-white mb-1">College night Thursday with over 50 university representatives</h3>
+                    <p className="text-sm text-gray-400">5h ago</p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                      <Bookmark className="w-5 h-5 text-gray-400" />
+                    </button>
+                    <button className="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                      <Send className="w-5 h-5 text-gray-400" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </motion.div>}
+
+          {/* Student OVR View */}
+          {activeView === 'student-ovr' && <motion.div key="student-ovr" initial={{
+          opacity: 0
+        }} animate={{
+          opacity: 1
+        }} exit={{
+          opacity: 0
+        }} className="w-full px-8 py-8 bg-black">
+              {/* Header */}
+              <div className="flex items-center justify-between mb-12">
+                <button onClick={() => setActiveView('home')} className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                  <ArrowLeft className="w-6 h-6 text-white" />
+                </button>
+                <h1 className="text-2xl font-bold text-white">Student Overall</h1>
+                <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                  <Info className="w-6 h-6 text-white" />
+                </button>
+              </div>
+
+              {/* Main Score Circle */}
+              <div className="flex flex-col items-center mb-12">
+                <div className="relative w-64 h-64 mb-4">
+                  <svg className="w-full h-full transform -rotate-90" viewBox="0 0 200 200">
+                    {/* Background circle */}
+                    <circle
+                      cx="100"
+                      cy="100"
+                      r="90"
+                      fill="none"
+                      stroke="#1f2937"
+                      strokeWidth="12"
+                    />
+                    {/* Progress arc (77%) */}
+                    <circle
+                      cx="100"
+                      cy="100"
+                      r="90"
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth="12"
+                      strokeLinecap="round"
+                      strokeDasharray={`${2 * Math.PI * 90 * 0.77} ${2 * Math.PI * 90}`}
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-6xl font-bold text-white mb-2">77</span>
+                    <div className="flex items-center gap-2">
+                      <span className="px-3 py-1 bg-gray-900 text-white text-sm font-medium rounded">Silver</span>
+                      <div className="flex items-center gap-1">
+                        <svg className="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd" />
+                        </svg>
+                        <span className="text-green-500 text-sm font-medium">1</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Category Cards Grid */}
+              <div className="grid grid-cols-2 gap-6 max-w-4xl mx-auto">
+                {/* Academics Card */}
+                <div className="p-6 bg-gray-900 rounded-xl border-2 border-green-500">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <Book className="w-8 h-8 text-green-500" />
+                      <span className="text-lg font-semibold text-white">Academics</span>
+                    </div>
+                    <div className="relative w-16 h-16">
+                      <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="40"
+                          fill="none"
+                          stroke="#1f2937"
+                          strokeWidth="6"
+                        />
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="40"
+                          fill="none"
+                          stroke="#22c55e"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          strokeDasharray={`${2 * Math.PI * 40 * 0.82} ${2 * Math.PI * 40}`}
+                        />
+                      </svg>
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="text-xl font-bold text-white">82</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Extracurriculars Card */}
+                <div className="p-6 bg-gray-900 rounded-xl border-2 border-purple-500">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <Users className="w-8 h-8 text-purple-500" />
+                      <span className="text-lg font-semibold text-white">Extracurriculars</span>
+                    </div>
+                    <div className="relative w-16 h-16">
+                      <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="40"
+                          fill="none"
+                          stroke="#1f2937"
+                          strokeWidth="6"
+                        />
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="40"
+                          fill="none"
+                          stroke="#a855f7"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          strokeDasharray={`${2 * Math.PI * 40 * 0.75} ${2 * Math.PI * 40}`}
+                        />
+                      </svg>
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="text-xl font-bold text-white">75</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Community Service Card */}
+                <div className="p-6 bg-gray-900 rounded-xl border-2 border-blue-500">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <Heart className="w-8 h-8 text-blue-500" />
+                      <span className="text-lg font-semibold text-white">Community Service</span>
+                    </div>
+                    <div className="relative w-16 h-16">
+                      <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="40"
+                          fill="none"
+                          stroke="#1f2937"
+                          strokeWidth="6"
+                        />
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="40"
+                          fill="none"
+                          stroke="#3b82f6"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          strokeDasharray={`${2 * Math.PI * 40 * 0.68} ${2 * Math.PI * 40}`}
+                        />
+                      </svg>
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="text-xl font-bold text-white">68</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Improvement Card */}
+                <div className="p-6 bg-gray-900 rounded-xl border-2 border-cyan-400">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <TrendingUp className="w-8 h-8 text-cyan-400" />
+                      <span className="text-lg font-semibold text-white">Improvement</span>
+                    </div>
+                    <div className="relative w-16 h-16">
+                      <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="40"
+                          fill="none"
+                          stroke="#1f2937"
+                          strokeWidth="6"
+                        />
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="40"
+                          fill="none"
+                          stroke="#22d3ee"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          strokeDasharray={`${2 * Math.PI * 40 * 0.74} ${2 * Math.PI * 40}`}
+                        />
+                      </svg>
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="text-xl font-bold text-white">74</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </motion.div>}
@@ -534,6 +925,100 @@ export default function DashboardScreen({
               </div>
             </motion.div>}
 
+          {/* Profile View */}
+          {activeView === 'profile' && <motion.div key="profile" initial={{
+          opacity: 0
+        }} animate={{
+          opacity: 1
+        }} exit={{
+          opacity: 0
+        }} className="w-full px-12 py-12 bg-black">
+              {/* Profile Header Section */}
+              <div className="max-w-6xl mx-auto mb-12">
+                <div className="flex items-start gap-16">
+                  {/* Profile Picture with Royal Blue Border */}
+                  <div className="flex-shrink-0">
+                    <div className="w-48 h-48 rounded-full border-4 border-blue-600 bg-transparent flex items-center justify-center">
+                      <span className="text-6xl font-bold text-white">DN</span>
+                    </div>
+                  </div>
+
+                  {/* Profile Info Section */}
+                  <div className="flex-1">
+                    {/* Username */}
+                    <div className="mb-6">
+                      <h2 className="text-3xl font-normal text-white">dnazarian2</h2>
+                    </div>
+
+                    {/* Statistics */}
+                    <div className="flex items-center gap-12 mb-8">
+                      <div className="text-center">
+                        <span className="text-2xl font-semibold text-white">548</span>
+                        <span className="text-xl text-gray-400 ml-1">posts</span>
+                      </div>
+                      <div className="text-center">
+                        <span className="text-2xl font-semibold text-white">2,949</span>
+                        <span className="text-xl text-gray-400 ml-1">followers</span>
+                      </div>
+                      <div className="text-center">
+                        <span className="text-2xl font-semibold text-white">2,343</span>
+                        <span className="text-xl text-gray-400 ml-1">following</span>
+                      </div>
+                    </div>
+
+                    {/* Bio Section */}
+                    <div className="mb-8">
+                      <div className="mb-2">
+                        <span className="text-xl font-bold text-white">Dylan Nazarian</span>
+                      </div>
+                      <div className="mb-2">
+                        <span className="text-xl text-blue-500 hover:text-blue-400 cursor-pointer">@dnazarian2</span>
+                        <span className="text-xl text-white ml-2">• Student</span>
+                      </div>
+                      <div className="mb-2">
+                        <span className="text-xl text-white">Drive smarter & faster business impact from Social 💙 All-in-one social media management tool with deep integrations—</span>
+                        <button className="text-xl text-gray-400 hover:text-white ml-1">more</button>
+                      </div>
+                      <div>
+                        <a href="#" className="text-xl text-blue-500 hover:text-blue-400 flex items-center gap-1">
+                          <span>studentquest.app</span>
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Content Navigation Tabs */}
+              <div className="max-w-6xl mx-auto mb-8 border-t border-gray-800">
+                <div className="flex items-center justify-center gap-16">
+                  <button 
+                    onClick={() => setProfileTab('posts')}
+                    className={`flex items-center gap-2 px-6 py-4 border-t-2 transition-colors ${
+                      profileTab === 'posts' 
+                        ? 'border-blue-500 text-white' 
+                        : 'border-transparent text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    <Grid3x3 className="w-5 h-5" />
+                    <span className="text-sm font-semibold uppercase tracking-wider">Posts</span>
+                  </button>
+                  <button 
+                    onClick={() => setProfileTab('liked')}
+                    className={`flex items-center gap-2 px-6 py-4 border-t-2 transition-colors ${
+                      profileTab === 'liked' 
+                        ? 'border-blue-500 text-white' 
+                        : 'border-transparent text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    <Heart className="w-5 h-5" />
+                    <span className="text-sm font-semibold uppercase tracking-wider">Liked</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>}
+
           {/* AI Pal View */}
           {activeView === 'aipal' && <motion.div key="aipal" initial={{
           opacity: 0
@@ -685,5 +1170,316 @@ export default function DashboardScreen({
             </motion.div>}
         </AnimatePresence>
       </div>
+
+      {/* Grading System Modal */}
+      <AnimatePresence>
+        {showGradingModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowGradingModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-8">
+                <h2 className="text-2xl font-bold text-white">Grading System</h2>
+                <button
+                  onClick={() => setShowGradingModal(false)}
+                  className="text-blue-500 hover:text-blue-400 font-medium"
+                >
+                  Cancel
+                </button>
+              </div>
+
+              {/* Graduation Cap Icon */}
+              <div className="flex justify-center mb-8">
+                <div className="relative">
+                  <GraduationCap className="w-32 h-32 text-blue-500" style={{ filter: 'drop-shadow(0 0 20px rgba(59, 130, 246, 0.5))' }} />
+                </div>
+              </div>
+
+              {/* Main Title */}
+              <h3 className="text-2xl font-bold text-white text-center mb-8">
+                Connect Your Grading System
+              </h3>
+
+              {/* Select Platform */}
+              <div className="mb-6">
+                <label className="block text-white mb-2 font-medium">Select Platform</label>
+                <div className="relative">
+                  <div className="flex items-center gap-3 px-4 py-3 bg-gray-900 rounded-xl border border-gray-800">
+                    <Building2 className="w-5 h-5 text-blue-500" />
+                    <span className="flex-1 text-white">{selectedPlatform}</span>
+                    <ChevronDown className="w-5 h-5 text-gray-400" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Username */}
+              <div className="mb-6">
+                <label className="block text-white mb-2 font-medium">Username</label>
+                <div className="relative">
+                  <div className="flex items-center gap-3 px-4 py-3 bg-gray-900 rounded-xl border border-gray-800">
+                    <User className="w-5 h-5 text-gray-400" />
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="Enter your username"
+                      className="flex-1 bg-transparent text-white placeholder-gray-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Password */}
+              <div className="mb-8">
+                <label className="block text-white mb-2 font-medium">Password</label>
+                <div className="relative">
+                  <div className="flex items-center gap-3 px-4 py-3 bg-gray-900 rounded-xl border border-gray-800">
+                    <Lock className="w-5 h-5 text-gray-400" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className="flex-1 bg-transparent text-white placeholder-gray-500 focus:outline-none"
+                    />
+                    <button
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="text-gray-400 hover:text-white"
+                    >
+                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Connect Button */}
+              <button
+                onClick={() => {
+                  // Handle connect logic here
+                  setShowGradingModal(false);
+                }}
+                className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-blue-500 hover:bg-blue-600 rounded-xl text-white font-semibold transition-colors mb-6"
+              >
+                <Link2 className="w-5 h-5" />
+                <span>Connect Securely</span>
+              </button>
+
+              {/* Security Message */}
+              <div className="flex items-center justify-center gap-2">
+                <Shield className="w-5 h-5 text-green-500" />
+                <span className="text-sm text-white">Your data is encrypted and secure</span>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Digital Classroom Modal */}
+      <AnimatePresence>
+        {showClassroomModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowClassroomModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-8">
+                <h2 className="text-2xl font-bold text-white">Digital Classroom</h2>
+                <button
+                  onClick={() => setShowClassroomModal(false)}
+                  className="text-blue-500 hover:text-blue-400 font-medium"
+                >
+                  Cancel
+                </button>
+              </div>
+
+              {/* Chat Bubble Icon with Pen */}
+              <div className="flex justify-center mb-8">
+                <div className="relative">
+                  <div className="relative w-32 h-32">
+                    <MessageSquare className="w-32 h-32 text-blue-500" style={{ filter: 'drop-shadow(0 0 20px rgba(59, 130, 246, 0.5))' }} />
+                    <div className="absolute top-4 left-1/2 transform -translate-x-1/2 flex gap-1">
+                      <div className="w-2 h-2 rounded-full bg-white"></div>
+                      <div className="w-2 h-2 rounded-full bg-white"></div>
+                      <div className="w-2 h-2 rounded-full bg-white"></div>
+                    </div>
+                    <PenTool className="w-8 h-8 text-blue-500 absolute -top-2 -right-2" style={{ filter: 'drop-shadow(0 0 10px rgba(59, 130, 246, 0.5))' }} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Main Title */}
+              <h3 className="text-2xl font-bold text-white text-center mb-8">
+                Connect Your Classroom
+              </h3>
+
+              {/* Select Platform */}
+              <div className="mb-6">
+                <label className="block text-white mb-2 font-medium">Select Platform</label>
+                <div className="relative">
+                  <div className="flex items-center gap-3 px-4 py-3 bg-gray-900 rounded-xl border border-gray-800">
+                    <div className="relative">
+                      <MessageSquare className="w-5 h-5 text-blue-500" />
+                      <PenTool className="w-3 h-3 text-blue-500 absolute -top-1 -right-1" />
+                    </div>
+                    <span className="flex-1 text-white">{selectedClassroomPlatform}</span>
+                    <ChevronDown className="w-5 h-5 text-gray-400" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Username */}
+              <div className="mb-6">
+                <label className="block text-white mb-2 font-medium">Username</label>
+                <div className="relative">
+                  <div className="flex items-center gap-3 px-4 py-3 bg-gray-900 rounded-xl border border-gray-800">
+                    <User className="w-5 h-5 text-gray-400" />
+                    <input
+                      type="text"
+                      value={classroomUsername}
+                      onChange={(e) => setClassroomUsername(e.target.value)}
+                      placeholder="Enter your username"
+                      className="flex-1 bg-transparent text-white placeholder-gray-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Password */}
+              <div className="mb-8">
+                <label className="block text-white mb-2 font-medium">Password</label>
+                <div className="relative">
+                  <div className="flex items-center gap-3 px-4 py-3 bg-gray-900 rounded-xl border border-gray-800">
+                    <Lock className="w-5 h-5 text-gray-400" />
+                    <input
+                      type={showClassroomPassword ? 'text' : 'password'}
+                      value={classroomPassword}
+                      onChange={(e) => setClassroomPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className="flex-1 bg-transparent text-white placeholder-gray-500 focus:outline-none"
+                    />
+                    <button
+                      onClick={() => setShowClassroomPassword(!showClassroomPassword)}
+                      className="text-gray-400 hover:text-white"
+                    >
+                      {showClassroomPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Connect Button */}
+              <button
+                onClick={() => {
+                  // Handle connect logic here
+                  setShowClassroomModal(false);
+                }}
+                className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-blue-500 hover:bg-blue-600 rounded-xl text-white font-semibold transition-colors mb-6"
+              >
+                <Link2 className="w-5 h-5" />
+                <span>Connect Securely</span>
+              </button>
+
+              {/* Security Message */}
+              <div className="flex items-center justify-center gap-2">
+                <Check className="w-5 h-5 text-green-500" />
+                <span className="text-sm text-white">Your data is encrypted and secure</span>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Set Goals Modal */}
+      <AnimatePresence>
+        {showGoalsModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowGoalsModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800"
+            >
+              {/* Star Icon with Checkmark */}
+              <div className="flex justify-center mb-6">
+                <div className="relative">
+                  <Star className="w-16 h-16 text-blue-500 fill-blue-500" style={{ filter: 'drop-shadow(0 0 20px rgba(59, 130, 246, 0.5))' }} />
+                  <Check className="w-8 h-8 text-white absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" strokeWidth="3" />
+                </div>
+              </div>
+
+              {/* Main Title */}
+              <h2 className="text-2xl font-bold text-white text-center mb-8">
+                Set Your Goals
+              </h2>
+
+              {/* Goal Input Fields */}
+              <div className="space-y-4 mb-8">
+                {[1, 2, 3, 4, 5, 6].map((num) => (
+                  <div key={num} className="flex items-center gap-3">
+                    <span className="text-white font-medium w-6">{num}.</span>
+                    <input
+                      type="text"
+                      value={goals[num - 1]}
+                      onChange={(e) => {
+                        const newGoals = [...goals];
+                        newGoals[num - 1] = e.target.value;
+                        setGoals(newGoals);
+                      }}
+                      placeholder="Enter goal here"
+                      className="flex-1 px-4 py-3 bg-gray-900 rounded-xl border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* Save Goals Button */}
+              <button
+                onClick={() => {
+                  // Handle save goals logic here
+                  setShowGoalsModal(false);
+                }}
+                className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-blue-500 hover:bg-blue-600 rounded-xl text-white font-semibold transition-colors mb-6"
+              >
+                <Check className="w-5 h-5" />
+                <span>Save Goals</span>
+              </button>
+
+              {/* Security Message */}
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-green-500" />
+                <span className="text-sm text-gray-400">Your data is encrypted and secure</span>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>;
 }
