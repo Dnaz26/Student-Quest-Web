@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Plus, Bell, User, Filter, Grid3x3, Search, FileText, Lightbulb, Clock, CreditCard, Target, BookOpen, Users, Award, Briefcase, DollarSign, Brain, BarChart, TrendingUp, Star, Book, Trophy, Car, Compass, FileCheck, ClipboardList, UserCheck, Send, Home, Flame, GraduationCap, Calendar, Newspaper, Heart, Settings, ClipboardCheck, X, Info, UserPlus, MoreHorizontal, MessageCircle, ChevronDown, Film, Tag, Laptop, Mic, Sparkles, Smartphone, Rocket, Megaphone, ExternalLink, Bookmark, Lock, Eye, EyeOff, Building2, Link2, Shield, MessageSquare, PenTool, Check, School, Camera } from 'lucide-react';
+import { ArrowLeft, Plus, Bell, User, Filter, Grid3x3, Search, FileText, Lightbulb, Clock, CreditCard, Target, BookOpen, Users, Award, Briefcase, DollarSign, Brain, BarChart, TrendingUp, Star, Book, Trophy, Car, Compass, FileCheck, ClipboardList, UserCheck, Send, Home, Flame, GraduationCap, Calendar, Newspaper, Heart, Settings, ClipboardCheck, X, Info, UserPlus, MoreHorizontal, MessageCircle, ChevronDown, Film, Tag, Laptop, Mic, Sparkles, Smartphone, Rocket, Megaphone, ExternalLink, Bookmark, Lock, Eye, EyeOff, Building2, Link2, Shield, MessageSquare, PenTool, Check, School, Camera, QrCode, Moon, Globe, Radio, Mail, Volume2, UserX, Fingerprint, Key, HelpCircle, Flag, Sliders, Power, ChevronRight, Phone, Share2, Monitor, Sun } from 'lucide-react';
 export interface DashboardScreenProps {
   userName?: string;
   onBack?: () => void;
@@ -52,6 +52,119 @@ export default function DashboardScreen({
   const [editGender, setEditGender] = useState('Male');
   const [editGrade, setEditGrade] = useState('RHS 28');
   const [profilePicture, setProfilePicture] = useState<string | null>(null);
+  
+  // Settings modal state
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [pushNotificationsEnabled, setPushNotificationsEnabled] = useState(true);
+  const [settingsSearchQuery, setSettingsSearchQuery] = useState('');
+  const [showMyInfoModal, setShowMyInfoModal] = useState(false);
+  const [showConnectedAccountsModal, setShowConnectedAccountsModal] = useState(false);
+  const [showQRCodeModal, setShowQRCodeModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [showAppearanceModal, setShowAppearanceModal] = useState(false);
+  const [selectedAppearance, setSelectedAppearance] = useState<'system' | 'light' | 'dark'>('dark');
+  
+  // Connected Accounts state
+  const [connectedAccounts, setConnectedAccounts] = useState({
+    apple: true,
+    google: false,
+    powerschool: false,
+    naviance: false,
+    volunteerAccess: false,
+  });
+  
+  // My Info data state
+  const [myInfoName, setMyInfoName] = useState('John Doe');
+  const [myInfoPhone, setMyInfoPhone] = useState('+1 (555) 123-4567');
+  const [myInfoPrimaryEmail, setMyInfoPrimaryEmail] = useState('john.doe@example.com');
+  const [myInfoBackupEmail, setMyInfoBackupEmail] = useState('');
+  const [myInfoPassword, setMyInfoPassword] = useState('');
+  
+  // Edit popup states
+  const [showEditNameModal, setShowEditNameModal] = useState(false);
+  const [showEditPhoneModal, setShowEditPhoneModal] = useState(false);
+  const [showEditEmailModal, setShowEditEmailModal] = useState(false);
+  const [showEditBackupEmailModal, setShowEditBackupEmailModal] = useState(false);
+  const [showEditPasswordModal, setShowEditPasswordModal] = useState(false);
+  const [showPasswordResetModal, setShowPasswordResetModal] = useState(false);
+  
+  // Edit form states
+  const [editNameValue, setEditNameValue] = useState('');
+  const [editPhoneValue, setEditPhoneValue] = useState('');
+  const [editEmailValue, setEditEmailValue] = useState('');
+  const [editBackupEmailValue, setEditBackupEmailValue] = useState('');
+  const [editPasswordValue, setEditPasswordValue] = useState('');
+  const [editPasswordConfirmValue, setEditPasswordConfirmValue] = useState('');
+  const [showPasswordInput, setShowPasswordInput] = useState(false);
+  
+  // Settings data structure
+  const settingsData = [
+    {
+      section: 'ACCOUNT',
+      items: [
+        { name: 'My Info', icon: User },
+        { name: 'Connected Accounts', icon: Link2 },
+        { name: 'QR Code', icon: QrCode },
+      ]
+    },
+    {
+      section: 'APP',
+      items: [
+        { name: 'Appearance', icon: Moon },
+        { name: 'Language', icon: Globe, extra: 'EN' },
+        { name: 'Data Usage', icon: Radio },
+      ]
+    },
+    {
+      section: 'NOTIFICATIONS',
+      items: [
+        { name: 'Push Notifications', icon: Bell, hasToggle: true },
+        { name: 'Email Updates', icon: Mail },
+        { name: 'In-App Sounds', icon: Volume2 },
+      ]
+    },
+    {
+      section: 'PRIVACY & SECURITY',
+      items: [
+        { name: 'Privacy Settings', icon: Shield },
+        { name: 'Blocked Users', icon: UserX },
+        { name: 'Require Biometrics', icon: Fingerprint },
+        { name: 'Two-Factor Authentication', icon: Key },
+      ]
+    },
+    {
+      section: 'SUPPORT',
+      items: [
+        { name: 'Help Center', icon: HelpCircle },
+        { name: 'Report a Problem', icon: Flag },
+        { name: 'Contact Us', icon: MessageCircle },
+      ]
+    },
+    {
+      section: 'ABOUT',
+      items: [
+        { name: "What's New", icon: Sparkles },
+        { name: 'Rate Us', icon: Star },
+        { name: 'Terms of Service', icon: FileText },
+        { name: 'Privacy Policy', icon: Lock },
+      ]
+    },
+    {
+      section: 'DANGER ZONE',
+      items: [
+        { name: 'Log Out', icon: Power, isDanger: true },
+      ]
+    },
+  ];
+  
+  // Filter settings based on search query
+  const filteredSettings = settingsData.map(section => ({
+    ...section,
+    items: section.items.filter(item => 
+      item.name.toLowerCase().includes(settingsSearchQuery.toLowerCase()) ||
+      section.section.toLowerCase().includes(settingsSearchQuery.toLowerCase())
+    )
+  })).filter(section => section.items.length > 0);
 
   // Story data
   const stories = [{
@@ -105,12 +218,21 @@ export default function DashboardScreen({
     title: 'Class Recommender',
     grade: 'Grade 9'
   }] as any[];
-  return <div className="h-screen w-screen bg-black text-white flex overflow-hidden">
+  const isLightMode = selectedAppearance === 'light';
+  const bgColor = isLightMode ? 'bg-white' : 'bg-black';
+  const textColor = isLightMode ? 'text-black' : 'text-white';
+  const sidebarBg = isLightMode ? 'bg-white' : 'bg-black';
+  const borderColor = isLightMode ? 'border-gray-300' : 'border-gray-800';
+  const cardBg = isLightMode ? 'bg-gray-100' : 'bg-gray-900';
+  const hoverBg = isLightMode ? 'hover:bg-gray-200' : 'hover:bg-gray-800';
+  const grayText = isLightMode ? 'text-gray-600' : 'text-gray-400';
+  
+  return <div className={`h-screen w-screen ${bgColor} ${textColor} flex overflow-hidden`}>
       {/* Left Sidebar */}
-      <div className="w-64 bg-black border-r border-gray-800 flex flex-col p-6">
+      <div className={`w-64 ${sidebarBg} border-r ${borderColor} flex flex-col p-6`}>
         {/* Logo/Brand - Always visible */}
         <div className="mb-10">
-          <h1 className="text-2xl font-bold text-white" style={{
+          <h1 className={`text-2xl font-bold ${textColor}`} style={{
           fontFamily: 'cursive'
         }}>
             StudentQuest
@@ -163,7 +285,7 @@ export default function DashboardScreen({
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto bg-black">
+      <div className={`flex-1 overflow-y-auto ${bgColor}`}>
         <AnimatePresence mode="wait">
           {/* Home View */}
           {activeView === 'home' && <motion.div key="home" initial={{
@@ -961,7 +1083,7 @@ export default function DashboardScreen({
               {/* Top Bar */}
               <div className="flex items-center justify-between mb-8">
                 <h2 className="text-2xl font-normal text-white">@{profileUsername}</h2>
-                <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                <button onClick={() => setShowSettingsModal(true)} className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
                   <Settings className="w-6 h-6 text-white" />
                 </button>
               </div>
@@ -987,7 +1109,7 @@ export default function DashboardScreen({
                   </div>
 
                   {/* Statistics */}
-                  <div className="flex items-center gap-8 flex-1">
+                  <div className="flex items-center gap-8 flex-1 mt-2">
                     <div className="text-center">
                       <div className="text-2xl font-semibold text-white">0</div>
                       <div className="text-sm text-gray-400">Posts</div>
@@ -1013,7 +1135,7 @@ export default function DashboardScreen({
                 <div className="mb-6">
                   <button
                     onClick={() => setShowSchoolInfoModal(true)}
-                    className="inline-flex items-center px-6 py-2.5 rounded-full border-2 border-blue-600 bg-blue-600/20 hover:bg-blue-600/30 transition-colors"
+                    className="inline-flex items-center px-6 py-2.5 rounded-full bg-blue-600/20 hover:bg-blue-600/30 transition-colors"
                   >
                     <span className="text-white text-sm font-medium">{profileGrade}</span>
                   </button>
@@ -1253,7 +1375,7 @@ export default function DashboardScreen({
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800"
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
             >
               {/* Header */}
               <div className="flex items-center justify-between mb-8">
@@ -1412,7 +1534,7 @@ export default function DashboardScreen({
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800"
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
             >
               {/* Header */}
               <div className="flex items-center justify-between mb-6">
@@ -1480,7 +1602,7 @@ export default function DashboardScreen({
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800"
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
             >
               {/* Header */}
               <div className="flex items-center justify-between mb-8">
@@ -1631,7 +1753,7 @@ export default function DashboardScreen({
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800"
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
             >
               {/* Star Icon with Checkmark */}
               <div className="flex justify-center mb-6">
@@ -1703,7 +1825,7 @@ export default function DashboardScreen({
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800"
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
             >
               {/* Header */}
               <div className="flex items-center justify-between mb-12">
@@ -1943,7 +2065,7 @@ export default function DashboardScreen({
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800"
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
             >
               {/* Header */}
               <div className="flex items-center justify-between mb-8">
@@ -1986,6 +2108,1048 @@ export default function DashboardScreen({
               </button>
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+
+      {/* Settings Modal */}
+      <AnimatePresence>
+        {showSettingsModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className={`fixed inset-0 z-50 ${bgColor} flex flex-col`}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-center px-6 py-6 border-b border-gray-800 relative">
+              <h2 className="text-2xl font-bold text-white">Settings</h2>
+              <button
+                onClick={() => {
+                  setShowSettingsModal(false);
+                  setSettingsSearchQuery('');
+                }}
+                className="absolute right-6 p-2 hover:bg-gray-900 rounded-lg transition-colors"
+              >
+                <X className="w-6 h-6 text-white" />
+              </button>
+            </div>
+
+            {/* Scrollable Content */}
+            <div className="flex-1 overflow-y-auto px-6 py-6 max-w-2xl mx-auto w-full">
+                {/* Search Bar */}
+                <div className="mb-8">
+                  <div className="relative">
+                    <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <input
+                      type="text"
+                      placeholder="Search settings..."
+                      value={settingsSearchQuery}
+                      onChange={(e) => setSettingsSearchQuery(e.target.value)}
+                      className="w-full pl-12 pr-4 py-3 bg-gray-900 rounded-xl text-white placeholder-gray-500 border border-gray-800 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                </div>
+
+                {/* Settings Sections - Dynamically Rendered */}
+                {filteredSettings.map((section, sectionIndex) => (
+                  <div key={sectionIndex} className="mb-8">
+                    <h3 className="text-sm font-bold text-blue-600 uppercase mb-4">{section.section}</h3>
+                    <div className="space-y-1">
+                      {section.items.map((item, itemIndex) => {
+                        const IconComponent = item.icon;
+                        
+                        // Special handling for Push Notifications with toggle
+                        if ('hasToggle' in item && item.hasToggle) {
+                          return (
+                            <div key={itemIndex} className="w-full flex items-center justify-between px-4 py-4 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors">
+                              <div className="flex items-center gap-4">
+                                <IconComponent className="w-6 h-6 text-white" />
+                                <span className="text-white font-medium">{item.name}</span>
+                              </div>
+                              <button
+                                onClick={() => setPushNotificationsEnabled(!pushNotificationsEnabled)}
+                                className={`relative w-12 h-6 rounded-full transition-colors ${
+                                  pushNotificationsEnabled ? 'bg-blue-600' : 'bg-gray-700'
+                                }`}
+                              >
+                                <div
+                                  className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full transition-transform ${
+                                    pushNotificationsEnabled ? 'translate-x-6' : 'translate-x-0'
+                                  }`}
+                                />
+                              </button>
+                            </div>
+                          );
+                        }
+                        
+                        // Special handling for Log Out button
+                        if ('isDanger' in item && item.isDanger) {
+                          return (
+                            <button
+                              key={itemIndex}
+                              onClick={onBack}
+                              className="w-full flex items-center justify-center gap-3 px-4 py-4 bg-red-950 border-2 border-red-600 hover:bg-red-900 rounded-xl transition-colors"
+                            >
+                              <IconComponent className="w-6 h-6 text-red-600" />
+                              <span className="text-red-600 font-semibold">{item.name}</span>
+                            </button>
+                          );
+                        }
+                        
+                        // Special handling for Language with EN indicator
+                        if ('extra' in item && item.extra) {
+                          return (
+                            <button key={itemIndex} className="w-full flex items-center justify-between px-4 py-4 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                              <div className="flex items-center gap-4">
+                                <IconComponent className="w-6 h-6 text-white" />
+                                <span className="text-white font-medium">{item.name}</span>
+                              </div>
+                              <span className="text-gray-400 text-sm">{item.extra}</span>
+                            </button>
+                          );
+                        }
+                        
+                        // Regular button
+                        return (
+                          <button 
+                            key={itemIndex} 
+                            onClick={() => {
+                              if (item.name === 'My Info') {
+                                setShowMyInfoModal(true);
+                                setShowSettingsModal(false);
+                              } else if (item.name === 'Connected Accounts') {
+                                setShowConnectedAccountsModal(true);
+                                setShowSettingsModal(false);
+                              } else if (item.name === 'QR Code') {
+                                setShowQRCodeModal(true);
+                                setShowSettingsModal(false);
+                              } else if (item.name === 'Appearance') {
+                                setShowAppearanceModal(true);
+                                setShowSettingsModal(false);
+                              }
+                            }}
+                            className="w-full flex items-center gap-4 px-4 py-4 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left"
+                          >
+                            <IconComponent className="w-6 h-6 text-white" />
+                            <span className="text-white font-medium">{item.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+                
+                {/* No Results Message */}
+                {filteredSettings.length === 0 && settingsSearchQuery && (
+                  <div className="text-center py-12">
+                    <p className="text-gray-400 text-lg">No settings found matching "{settingsSearchQuery}"</p>
+                  </div>
+                )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* My Info Modal */}
+      <AnimatePresence>
+        {showMyInfoModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className={`fixed inset-0 z-50 ${bgColor} flex flex-col`}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-center px-6 py-6 border-b border-gray-800 relative">
+              <button
+                onClick={() => setShowMyInfoModal(false)}
+                className="absolute left-6 p-2 hover:bg-gray-900 rounded-lg transition-colors"
+              >
+                <ArrowLeft className="w-6 h-6 text-white" />
+              </button>
+              <h2 className="text-2xl font-bold text-white">Profile</h2>
+            </div>
+
+            {/* Scrollable Content */}
+            <div className="flex-1 overflow-y-auto px-6 py-8 max-w-2xl mx-auto w-full">
+              {/* Name Section */}
+              <div className="mb-6 bg-gray-900 rounded-xl p-6">
+                <button 
+                  onClick={() => {
+                    setEditNameValue(myInfoName);
+                    setShowEditNameModal(true);
+                  }}
+                  className="w-full flex items-center justify-between py-3"
+                >
+                  <div className="flex flex-col items-start">
+                    <div className="text-xs text-gray-400 mb-2">Name</div>
+                    <div className="text-lg font-bold text-white">{myInfoName}</div>
+                  </div>
+                  <ChevronRight className="w-5 h-5 text-white" />
+                </button>
+              </div>
+
+              {/* Contact Section */}
+              <div className="mb-6 bg-gray-900 rounded-xl p-6">
+                <h3 className="text-sm font-bold text-blue-600 uppercase mb-6">CONTACT</h3>
+                <div className="space-y-6">
+                  {/* Phone Number */}
+                  <button 
+                    onClick={() => {
+                      setEditPhoneValue(myInfoPhone);
+                      setShowEditPhoneModal(true);
+                    }}
+                    className="w-full flex items-center justify-between py-3"
+                  >
+                    <div className="flex items-center gap-4">
+                      <Phone className="w-5 h-5 text-gray-400" />
+                      <span className="text-white">{myInfoPhone}</span>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-white" />
+                  </button>
+
+                  {/* Primary Email */}
+                  <div className="pt-4 border-t border-gray-800">
+                    <button 
+                      onClick={() => {
+                        setEditEmailValue(myInfoPrimaryEmail);
+                        setShowEditEmailModal(true);
+                      }}
+                      className="w-full flex items-center justify-between py-3"
+                    >
+                      <div className="flex items-center gap-4">
+                        <Mail className="w-5 h-5 text-gray-400" />
+                        <span className="text-white">{myInfoPrimaryEmail}</span>
+                      </div>
+                      <ChevronRight className="w-5 h-5 text-white" />
+                    </button>
+                  </div>
+
+                  {/* Backup Email */}
+                  <div className="pt-4 border-t border-gray-800">
+                    <button 
+                      onClick={() => {
+                        setEditBackupEmailValue(myInfoBackupEmail);
+                        setShowEditBackupEmailModal(true);
+                      }}
+                      className="w-full flex items-center justify-between py-3"
+                    >
+                      <div className="flex items-center gap-4 flex-1">
+                        <Mail className="w-5 h-5 text-gray-400" />
+                        <div className="flex flex-col items-start">
+                          <span className="text-white">Backup Email</span>
+                          <span className="text-sm text-gray-400">
+                            {myInfoBackupEmail || 'Add backup email'}
+                          </span>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-5 h-5 text-white" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Password Section */}
+              <div className="mb-6 bg-gray-900 rounded-xl p-6">
+                <h3 className="text-sm font-bold text-blue-600 uppercase mb-6">SECURITY</h3>
+                <div className="space-y-6">
+                  {/* Password */}
+                  <button 
+                    onClick={() => {
+                      setEditPasswordValue('');
+                      setEditPasswordConfirmValue('');
+                      setShowEditPasswordModal(true);
+                    }}
+                    className="w-full flex items-center justify-between py-3"
+                  >
+                    <div className="flex items-center gap-4">
+                      <Lock className="w-5 h-5 text-gray-400" />
+                      <span className="text-white">Password</span>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-white" />
+                  </button>
+
+                  {/* Password Reset */}
+                  <div className="pt-4 border-t border-gray-800">
+                    <button 
+                      onClick={() => setShowPasswordResetModal(true)}
+                      className="w-full flex items-center justify-between py-3"
+                    >
+                      <div className="flex items-center gap-4">
+                        <Key className="w-5 h-5 text-gray-400" />
+                        <span className="text-white">Password Reset</span>
+                      </div>
+                      <ChevronRight className="w-5 h-5 text-white" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Name Modal */}
+      <AnimatePresence>
+        {showEditNameModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowEditNameModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold text-white">Edit Name</h2>
+                <button
+                  onClick={() => setShowEditNameModal(false)}
+                  className="p-2 hover:bg-gray-900 rounded-lg transition-colors"
+                >
+                  <X className="w-6 h-6 text-white" />
+                </button>
+              </div>
+              <div className="mb-6">
+                <label className="block text-gray-400 mb-2 text-sm font-medium">Name</label>
+                <input
+                  type="text"
+                  value={editNameValue}
+                  onChange={(e) => setEditNameValue(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-900 rounded-xl border border-gray-800 text-white focus:outline-none focus:border-blue-600"
+                  placeholder="Enter your name"
+                />
+              </div>
+              <button
+                onClick={() => {
+                  setMyInfoName(editNameValue);
+                  setShowEditNameModal(false);
+                }}
+                className="w-full px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-xl text-white font-semibold transition-colors"
+              >
+                Save
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Phone Modal */}
+      <AnimatePresence>
+        {showEditPhoneModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowEditPhoneModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold text-white">Edit Phone Number</h2>
+                <button
+                  onClick={() => setShowEditPhoneModal(false)}
+                  className="p-2 hover:bg-gray-900 rounded-lg transition-colors"
+                >
+                  <X className="w-6 h-6 text-white" />
+                </button>
+              </div>
+              <div className="mb-6">
+                <label className="block text-gray-400 mb-2 text-sm font-medium">Phone Number</label>
+                <input
+                  type="tel"
+                  value={editPhoneValue}
+                  onChange={(e) => setEditPhoneValue(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-900 rounded-xl border border-gray-800 text-white focus:outline-none focus:border-blue-600"
+                  placeholder="Enter phone number"
+                />
+              </div>
+              <button
+                onClick={() => {
+                  setMyInfoPhone(editPhoneValue);
+                  setShowEditPhoneModal(false);
+                }}
+                className="w-full px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-xl text-white font-semibold transition-colors"
+              >
+                Save
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Email Modal */}
+      <AnimatePresence>
+        {showEditEmailModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowEditEmailModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold text-white">Edit Email</h2>
+                <button
+                  onClick={() => setShowEditEmailModal(false)}
+                  className="p-2 hover:bg-gray-900 rounded-lg transition-colors"
+                >
+                  <X className="w-6 h-6 text-white" />
+                </button>
+              </div>
+              <div className="mb-6">
+                <label className="block text-gray-400 mb-2 text-sm font-medium">Primary Email</label>
+                <input
+                  type="email"
+                  value={editEmailValue}
+                  onChange={(e) => setEditEmailValue(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-900 rounded-xl border border-gray-800 text-white focus:outline-none focus:border-blue-600"
+                  placeholder="Enter email address"
+                />
+              </div>
+              <button
+                onClick={() => {
+                  setMyInfoPrimaryEmail(editEmailValue);
+                  setShowEditEmailModal(false);
+                }}
+                className="w-full px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-xl text-white font-semibold transition-colors"
+              >
+                Save
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Backup Email Modal */}
+      <AnimatePresence>
+        {showEditBackupEmailModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowEditBackupEmailModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold text-white">Edit Backup Email</h2>
+                <button
+                  onClick={() => setShowEditBackupEmailModal(false)}
+                  className="p-2 hover:bg-gray-900 rounded-lg transition-colors"
+                >
+                  <X className="w-6 h-6 text-white" />
+                </button>
+              </div>
+              <div className="mb-6">
+                <label className="block text-gray-400 mb-2 text-sm font-medium">Backup Email</label>
+                <input
+                  type="email"
+                  value={editBackupEmailValue}
+                  onChange={(e) => setEditBackupEmailValue(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-900 rounded-xl border border-gray-800 text-white focus:outline-none focus:border-blue-600"
+                  placeholder="Enter backup email address"
+                />
+              </div>
+              <button
+                onClick={() => {
+                  setMyInfoBackupEmail(editBackupEmailValue);
+                  setShowEditBackupEmailModal(false);
+                }}
+                className="w-full px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-xl text-white font-semibold transition-colors"
+              >
+                Save
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Password Modal */}
+      <AnimatePresence>
+        {showEditPasswordModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowEditPasswordModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold text-white">Change Password</h2>
+                <button
+                  onClick={() => setShowEditPasswordModal(false)}
+                  className="p-2 hover:bg-gray-900 rounded-lg transition-colors"
+                >
+                  <X className="w-6 h-6 text-white" />
+                </button>
+              </div>
+              <div className="mb-4">
+                <label className="block text-gray-400 mb-2 text-sm font-medium">New Password</label>
+                <div className="relative">
+                  <input
+                    type={showPasswordInput ? "text" : "password"}
+                    value={editPasswordValue}
+                    onChange={(e) => setEditPasswordValue(e.target.value)}
+                    className="w-full px-4 py-3 bg-gray-900 rounded-xl border border-gray-800 text-white focus:outline-none focus:border-blue-600 pr-12"
+                    placeholder="Enter new password"
+                  />
+                  <button
+                    onClick={() => setShowPasswordInput(!showPasswordInput)}
+                    className="absolute right-4 top-1/2 transform -translate-y-1/2"
+                  >
+                    {showPasswordInput ? (
+                      <EyeOff className="w-5 h-5 text-gray-400" />
+                    ) : (
+                      <Eye className="w-5 h-5 text-gray-400" />
+                    )}
+                  </button>
+                </div>
+              </div>
+              <div className="mb-6">
+                <label className="block text-gray-400 mb-2 text-sm font-medium">Confirm Password</label>
+                <input
+                  type={showPasswordInput ? "text" : "password"}
+                  value={editPasswordConfirmValue}
+                  onChange={(e) => setEditPasswordConfirmValue(e.target.value)}
+                  className="w-full px-4 py-3 bg-gray-900 rounded-xl border border-gray-800 text-white focus:outline-none focus:border-blue-600"
+                  placeholder="Confirm new password"
+                />
+              </div>
+              <button
+                onClick={() => {
+                  if (editPasswordValue === editPasswordConfirmValue && editPasswordValue) {
+                    setMyInfoPassword(editPasswordValue);
+                    setShowEditPasswordModal(false);
+                    setEditPasswordValue('');
+                    setEditPasswordConfirmValue('');
+                  }
+                }}
+                className="w-full px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-xl text-white font-semibold transition-colors"
+              >
+                Save
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Password Reset Modal */}
+      <AnimatePresence>
+        {showPasswordResetModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowPasswordResetModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold text-white">Password Reset</h2>
+                <button
+                  onClick={() => setShowPasswordResetModal(false)}
+                  className="p-2 hover:bg-gray-900 rounded-lg transition-colors"
+                >
+                  <X className="w-6 h-6 text-white" />
+                </button>
+              </div>
+              <div className="mb-6">
+                <p className="text-gray-400 text-sm mb-4">
+                  We'll send a password reset link to your primary email address: <span className="text-white font-medium">{myInfoPrimaryEmail}</span>
+                </p>
+                <button
+                  onClick={() => {
+                    // Handle password reset logic here
+                    setShowPasswordResetModal(false);
+                  }}
+                  className="w-full px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-xl text-white font-semibold transition-colors"
+                >
+                  Send Reset Link
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Connected Accounts Modal */}
+      <AnimatePresence>
+        {showConnectedAccountsModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className={`fixed inset-0 z-50 ${bgColor} flex flex-col`}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-center px-6 py-6 border-b border-gray-800 relative">
+              <button
+                onClick={() => setShowConnectedAccountsModal(false)}
+                className="absolute left-6 p-2 hover:bg-gray-900 rounded-lg transition-colors"
+              >
+                <ArrowLeft className="w-6 h-6 text-white" />
+              </button>
+              <h2 className="text-2xl font-bold text-white">Connected Accounts</h2>
+            </div>
+
+            {/* Scrollable Content */}
+            <div className="flex-1 overflow-y-auto px-6 py-8 max-w-2xl mx-auto w-full">
+              <div className="space-y-4">
+                {/* Apple ID */}
+                <div className="bg-gray-900 rounded-xl p-6 flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-full bg-black flex items-center justify-center flex-shrink-0">
+                      <svg className="w-8 h-8 text-white" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C1.79 15.25 2.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
+                      </svg>
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-white font-medium text-lg">Apple ID</span>
+                      <span className={`text-sm ${connectedAccounts.apple ? 'text-green-500' : 'text-gray-400'}`}>
+                        {connectedAccounts.apple ? 'Connected' : 'Not connected'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setConnectedAccounts({...connectedAccounts, apple: !connectedAccounts.apple})}
+                    className={`px-6 py-2.5 rounded-lg font-semibold transition-colors ${
+                      connectedAccounts.apple
+                        ? 'bg-transparent border border-red-600 text-red-600 hover:bg-red-950'
+                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                    }`}
+                  >
+                    {connectedAccounts.apple ? 'Disconnect' : 'Connect'}
+                  </button>
+                </div>
+
+                {/* Google */}
+                <div className="bg-gray-900 rounded-xl p-6 flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0">
+                      <span className="text-white font-bold text-xl">G</span>
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-white font-medium text-lg">Google</span>
+                      <span className={`text-sm ${connectedAccounts.google ? 'text-green-500' : 'text-gray-400'}`}>
+                        {connectedAccounts.google ? 'Connected' : 'Not connected'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setConnectedAccounts({...connectedAccounts, google: !connectedAccounts.google})}
+                    className={`px-6 py-2.5 rounded-lg font-semibold transition-colors ${
+                      connectedAccounts.google
+                        ? 'bg-transparent border border-red-600 text-red-600 hover:bg-red-950'
+                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                    }`}
+                  >
+                    {connectedAccounts.google ? 'Disconnect' : 'Connect'}
+                  </button>
+                </div>
+
+                {/* PowerSchool */}
+                <div className="bg-gray-900 rounded-xl p-6 flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-full bg-blue-800 flex items-center justify-center flex-shrink-0">
+                      <span className="text-white font-bold text-xl">P</span>
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-white font-medium text-lg">PowerSchool</span>
+                      <span className={`text-sm ${connectedAccounts.powerschool ? 'text-green-500' : 'text-gray-400'}`}>
+                        {connectedAccounts.powerschool ? 'Connected' : 'Not connected'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setConnectedAccounts({...connectedAccounts, powerschool: !connectedAccounts.powerschool})}
+                    className={`px-6 py-2.5 rounded-lg font-semibold transition-colors ${
+                      connectedAccounts.powerschool
+                        ? 'bg-transparent border border-red-600 text-red-600 hover:bg-red-950'
+                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                    }`}
+                  >
+                    {connectedAccounts.powerschool ? 'Disconnect' : 'Connect'}
+                  </button>
+                </div>
+
+                {/* Naviance */}
+                <div className="bg-gray-900 rounded-xl p-6 flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0">
+                      <span className="text-white font-bold text-xl">N</span>
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-white font-medium text-lg">Naviance</span>
+                      <span className={`text-sm ${connectedAccounts.naviance ? 'text-green-500' : 'text-gray-400'}`}>
+                        {connectedAccounts.naviance ? 'Connected' : 'Not connected'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setConnectedAccounts({...connectedAccounts, naviance: !connectedAccounts.naviance})}
+                    className={`px-6 py-2.5 rounded-lg font-semibold transition-colors ${
+                      connectedAccounts.naviance
+                        ? 'bg-transparent border border-red-600 text-red-600 hover:bg-red-950'
+                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                    }`}
+                  >
+                    {connectedAccounts.naviance ? 'Disconnect' : 'Connect'}
+                  </button>
+                </div>
+
+                {/* Volunteer Access */}
+                <div className="bg-gray-900 rounded-xl p-6 flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-full bg-green-600 flex items-center justify-center flex-shrink-0">
+                      <span className="text-white font-bold text-xl">V</span>
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-white font-medium text-lg">Volunteer Access</span>
+                      <span className={`text-sm ${connectedAccounts.volunteerAccess ? 'text-green-500' : 'text-gray-400'}`}>
+                        {connectedAccounts.volunteerAccess ? 'Connected' : 'Not connected'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setConnectedAccounts({...connectedAccounts, volunteerAccess: !connectedAccounts.volunteerAccess})}
+                    className={`px-6 py-2.5 rounded-lg font-semibold transition-colors ${
+                      connectedAccounts.volunteerAccess
+                        ? 'bg-transparent border border-red-600 text-red-600 hover:bg-red-950'
+                        : 'bg-blue-600 text-white hover:bg-blue-700'
+                    }`}
+                  >
+                    {connectedAccounts.volunteerAccess ? 'Disconnect' : 'Connect'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* QR Code Modal */}
+      <AnimatePresence>
+        {showQRCodeModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className={`fixed inset-0 z-50 ${bgColor} flex flex-col`}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-center px-6 py-6 border-b border-gray-800 relative">
+              <button
+                onClick={() => setShowQRCodeModal(false)}
+                className="absolute left-6 p-2 hover:bg-gray-900 rounded-lg transition-colors"
+              >
+                <ArrowLeft className="w-6 h-6 text-white" />
+              </button>
+              <h2 className="text-2xl font-bold text-white">QR Code</h2>
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 flex flex-col items-center justify-center px-6 py-12">
+              {/* QR Code */}
+              <div className="mb-8 p-4 border-2 border-teal-500 bg-white rounded-lg">
+                <svg width="200" height="200" viewBox="0 0 200 200" className="w-48 h-48">
+                  {/* Background */}
+                  <rect width="200" height="200" fill="white" />
+                  
+                  {/* Finder patterns (corners) */}
+                  {/* Top-left */}
+                  <rect x="10" y="10" width="40" height="40" fill="black" />
+                  <rect x="15" y="15" width="30" height="30" fill="white" />
+                  <rect x="20" y="20" width="20" height="20" fill="black" />
+                  
+                  {/* Top-right */}
+                  <rect x="150" y="10" width="40" height="40" fill="black" />
+                  <rect x="155" y="15" width="30" height="30" fill="white" />
+                  <rect x="160" y="20" width="20" height="20" fill="black" />
+                  
+                  {/* Bottom-left */}
+                  <rect x="10" y="150" width="40" height="40" fill="black" />
+                  <rect x="15" y="155" width="30" height="30" fill="white" />
+                  <rect x="20" y="160" width="20" height="20" fill="black" />
+                  
+                  {/* Data pattern (simplified QR code pattern) */}
+                  <rect x="60" y="10" width="10" height="10" fill="black" />
+                  <rect x="80" y="10" width="10" height="10" fill="black" />
+                  <rect x="100" y="10" width="10" height="10" fill="black" />
+                  <rect x="120" y="10" width="10" height="10" fill="black" />
+                  <rect x="10" y="60" width="10" height="10" fill="black" />
+                  <rect x="30" y="60" width="10" height="10" fill="black" />
+                  <rect x="50" y="60" width="10" height="10" fill="black" />
+                  <rect x="60" y="30" width="10" height="10" fill="black" />
+                  <rect x="80" y="30" width="10" height="10" fill="black" />
+                  <rect x="100" y="30" width="10" height="10" fill="black" />
+                  <rect x="120" y="30" width="10" height="10" fill="black" />
+                  <rect x="140" y="30" width="10" height="10" fill="black" />
+                  <rect x="60" y="50" width="10" height="10" fill="black" />
+                  <rect x="80" y="50" width="10" height="10" fill="black" />
+                  <rect x="100" y="50" width="10" height="10" fill="black" />
+                  <rect x="120" y="50" width="10" height="10" fill="black" />
+                  <rect x="140" y="50" width="10" height="10" fill="black" />
+                  <rect x="10" y="80" width="10" height="10" fill="black" />
+                  <rect x="30" y="80" width="10" height="10" fill="black" />
+                  <rect x="50" y="80" width="10" height="10" fill="black" />
+                  <rect x="70" y="80" width="10" height="10" fill="black" />
+                  <rect x="90" y="80" width="10" height="10" fill="black" />
+                  <rect x="110" y="80" width="10" height="10" fill="black" />
+                  <rect x="130" y="80" width="10" height="10" fill="black" />
+                  <rect x="150" y="60" width="10" height="10" fill="black" />
+                  <rect x="170" y="60" width="10" height="10" fill="black" />
+                  <rect x="60" y="100" width="10" height="10" fill="black" />
+                  <rect x="80" y="100" width="10" height="10" fill="black" />
+                  <rect x="100" y="100" width="10" height="10" fill="black" />
+                  <rect x="120" y="100" width="10" height="10" fill="black" />
+                  <rect x="140" y="100" width="10" height="10" fill="black" />
+                  <rect x="10" y="120" width="10" height="10" fill="black" />
+                  <rect x="30" y="120" width="10" height="10" fill="black" />
+                  <rect x="50" y="120" width="10" height="10" fill="black" />
+                  <rect x="70" y="120" width="10" height="10" fill="black" />
+                  <rect x="90" y="120" width="10" height="10" fill="black" />
+                  <rect x="110" y="120" width="10" height="10" fill="black" />
+                  <rect x="130" y="120" width="10" height="10" fill="black" />
+                  <rect x="150" y="120" width="10" height="10" fill="black" />
+                  <rect x="170" y="120" width="10" height="10" fill="black" />
+                  <rect x="60" y="140" width="10" height="10" fill="black" />
+                  <rect x="80" y="140" width="10" height="10" fill="black" />
+                  <rect x="100" y="140" width="10" height="10" fill="black" />
+                  <rect x="120" y="140" width="10" height="10" fill="black" />
+                  <rect x="140" y="140" width="10" height="10" fill="black" />
+                  <rect x="10" y="160" width="10" height="10" fill="black" />
+                  <rect x="30" y="160" width="10" height="10" fill="black" />
+                  <rect x="50" y="160" width="10" height="10" fill="black" />
+                  <rect x="70" y="160" width="10" height="10" fill="black" />
+                  <rect x="90" y="160" width="10" height="10" fill="black" />
+                  <rect x="110" y="160" width="10" height="10" fill="black" />
+                  <rect x="130" y="160" width="10" height="10" fill="black" />
+                  <rect x="150" y="160" width="10" height="10" fill="black" />
+                  <rect x="170" y="160" width="10" height="10" fill="black" />
+                  <rect x="60" y="180" width="10" height="10" fill="black" />
+                  <rect x="80" y="180" width="10" height="10" fill="black" />
+                  <rect x="100" y="180" width="10" height="10" fill="black" />
+                  <rect x="120" y="180" width="10" height="10" fill="black" />
+                  <rect x="140" y="180" width="10" height="10" fill="black" />
+                </svg>
+              </div>
+
+              {/* Share Button */}
+              <button
+                onClick={() => setShowShareModal(true)}
+                className="flex items-center gap-3 px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-xl text-white font-semibold transition-colors"
+              >
+                <Share2 className="w-5 h-5" />
+                <span>Share to a friend</span>
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Share Modal */}
+      <AnimatePresence>
+        {showShareModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowShareModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className={`relative ${bgColor} rounded-2xl p-8 max-w-md w-full border ${borderColor}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold text-white">Share QR Code</h2>
+                <button
+                  onClick={() => setShowShareModal(false)}
+                  className="p-2 hover:bg-gray-900 rounded-lg transition-colors"
+                >
+                  <X className="w-6 h-6 text-white" />
+                </button>
+              </div>
+              
+              <div className="space-y-4">
+                <button className="w-full flex items-center gap-4 px-4 py-4 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                  <MessageCircle className="w-6 h-6 text-white" />
+                  <span className="text-white font-medium">Message</span>
+                </button>
+                
+                <button className="w-full flex items-center gap-4 px-4 py-4 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                  <Mail className="w-6 h-6 text-white" />
+                  <span className="text-white font-medium">Email</span>
+                </button>
+                
+                <button className="w-full flex items-center gap-4 px-4 py-4 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                  <Link2 className="w-6 h-6 text-white" />
+                  <span className="text-white font-medium">Copy Link</span>
+                </button>
+                
+                <button className="w-full flex items-center gap-4 px-4 py-4 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                  <ExternalLink className="w-6 h-6 text-white" />
+                  <span className="text-white font-medium">More Options</span>
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Appearance Modal */}
+      <AnimatePresence>
+        {showAppearanceModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className={`fixed inset-0 z-50 ${bgColor} flex flex-col`}
+          >
+            {/* Header */}
+            <div className={`flex items-center justify-center px-6 py-6 border-b ${borderColor} relative`}>
+              <button
+                onClick={() => setShowAppearanceModal(false)}
+                className={`absolute left-6 p-2 ${hoverBg} rounded-lg transition-colors`}
+              >
+                <ArrowLeft className={`w-6 h-6 ${textColor}`} />
+              </button>
+              <h2 className={`text-2xl font-bold ${textColor}`}>Appearance</h2>
+            </div>
+
+            {/* Scrollable Content */}
+            <div className="flex-1 overflow-y-auto px-6 py-8 max-w-2xl mx-auto w-full">
+              {/* Preview Section */}
+              <div className="mb-8">
+                <h3 className="text-sm font-bold text-blue-600 uppercase mb-4">PREVIEW</h3>
+                <div className={`rounded-xl p-12 flex flex-col items-center justify-center min-h-[200px] ${
+                  selectedAppearance === 'light' ? 'bg-white' : 'bg-blue-900'
+                }`}>
+                  {selectedAppearance === 'light' ? (
+                    <Sun className="w-16 h-16 text-black mb-4" />
+                  ) : (
+                    <Moon className="w-16 h-16 text-white mb-4" />
+                  )}
+                  <div className={`text-xl font-semibold mb-2 ${
+                    selectedAppearance === 'light' ? 'text-black' : 'text-white'
+                  }`}>
+                    {selectedAppearance === 'system' ? 'System' : selectedAppearance === 'light' ? 'Light Mode' : 'Dark Mode'}
+                  </div>
+                  <div className={`text-sm text-center ${
+                    selectedAppearance === 'light' ? 'text-gray-600' : 'text-white/70'
+                  }`}>
+                    {selectedAppearance === 'system' 
+                      ? 'Match device settings'
+                      : selectedAppearance === 'light'
+                      ? 'White background, black text'
+                      : 'Black background, white text'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Appearance Options */}
+              <div className="space-y-4">
+                {/* System Option */}
+                <button
+                  onClick={() => setSelectedAppearance('system')}
+                  className={`w-full ${cardBg} rounded-xl p-6 flex items-center justify-between ${hoverBg} transition-colors`}
+                >
+                  <div className="flex items-center gap-4">
+                    <Monitor className={`w-6 h-6 ${textColor}`} />
+                    <div className="flex flex-col items-start">
+                      <span className={`${textColor} font-medium text-lg`}>System</span>
+                      <span className={grayText + ' text-sm'}>Match device settings</span>
+                    </div>
+                  </div>
+                  {selectedAppearance === 'system' && (
+                    <Check className="w-6 h-6 text-blue-600" />
+                  )}
+                </button>
+
+                {/* Light Option */}
+                <button
+                  onClick={() => setSelectedAppearance('light')}
+                  className={`w-full ${cardBg} rounded-xl p-6 flex items-center justify-between ${hoverBg} transition-colors`}
+                >
+                  <div className="flex items-center gap-4">
+                    <Sun className={`w-6 h-6 ${textColor}`} />
+                    <div className="flex flex-col items-start">
+                      <span className={`${textColor} font-medium text-lg`}>Light</span>
+                      <span className={grayText + ' text-sm'}>White background, black text</span>
+                    </div>
+                  </div>
+                  {selectedAppearance === 'light' && (
+                    <Check className="w-6 h-6 text-blue-600" />
+                  )}
+                </button>
+
+                {/* Dark Option */}
+                <button
+                  onClick={() => setSelectedAppearance('dark')}
+                  className={`w-full ${cardBg} rounded-xl p-6 flex items-center justify-between ${hoverBg} transition-colors`}
+                >
+                  <div className="flex items-center gap-4">
+                    <Moon className={`w-6 h-6 ${textColor}`} />
+                    <div className="flex flex-col items-start">
+                      <span className={`${textColor} font-medium text-lg`}>Dark</span>
+                      <span className={grayText + ' text-sm'}>Black background, white text</span>
+                    </div>
+                  </div>
+                  {selectedAppearance === 'dark' && (
+                    <Check className="w-6 h-6 text-blue-600" />
+                  )}
+                </button>
+              </div>
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>;
