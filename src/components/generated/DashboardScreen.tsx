@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Plus, Bell, User, Filter, Grid3x3, Search, FileText, Lightbulb, Clock, CreditCard, Target, BookOpen, Users, Award, Briefcase, DollarSign, Brain, BarChart, TrendingUp, Star, Book, Trophy, Car, Compass, FileCheck, ClipboardList, UserCheck, Send, Home, Flame, GraduationCap, Calendar, Newspaper, Heart, Settings, ClipboardCheck, X, Info, UserPlus, MoreHorizontal, MessageCircle, ChevronDown, Film, Tag, Laptop, Mic, Sparkles, Smartphone, Rocket, Megaphone, ExternalLink, Bookmark, Lock, Eye, EyeOff, Building2, Link2, Shield, MessageSquare, PenTool, Check } from 'lucide-react';
+import { ArrowLeft, Plus, Bell, User, Filter, Grid3x3, Search, FileText, Lightbulb, Clock, CreditCard, Target, BookOpen, Users, Award, Briefcase, DollarSign, Brain, BarChart, TrendingUp, Star, Book, Trophy, Car, Compass, FileCheck, ClipboardList, UserCheck, Send, Home, Flame, GraduationCap, Calendar, Newspaper, Heart, Settings, ClipboardCheck, X, Info, UserPlus, MoreHorizontal, MessageCircle, ChevronDown, Film, Tag, Laptop, Mic, Sparkles, Smartphone, Rocket, Megaphone, ExternalLink, Bookmark, Lock, Eye, EyeOff, Building2, Link2, Shield, MessageSquare, PenTool, Check, School, Camera } from 'lucide-react';
 export interface DashboardScreenProps {
   userName?: string;
   onBack?: () => void;
@@ -20,13 +20,38 @@ export default function DashboardScreen({
   const [selectedPlatform, setSelectedPlatform] = useState('PowerSchool');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPlatformDropdown, setShowPlatformDropdown] = useState(false);
+  const [showGradingInfoModal, setShowGradingInfoModal] = useState(false);
+  const platforms = ['PowerSchool', 'Infinite Campus', 'Skyward', 'Genesis', 'Aspen'];
   const [showClassroomModal, setShowClassroomModal] = useState(false);
   const [showClassroomPassword, setShowClassroomPassword] = useState(false);
   const [selectedClassroomPlatform, setSelectedClassroomPlatform] = useState('Google Classroom');
   const [classroomUsername, setClassroomUsername] = useState('');
   const [classroomPassword, setClassroomPassword] = useState('');
+  const [showClassroomPlatformDropdown, setShowClassroomPlatformDropdown] = useState(false);
+  const classroomPlatforms = ['Google Classroom', 'Canvas', 'Blackboard', 'Moodle', 'Schoology'];
   const [showGoalsModal, setShowGoalsModal] = useState(false);
   const [goals, setGoals] = useState(['', '', '', '', '', '']);
+  const [showServiceHoursModal, setShowServiceHoursModal] = useState(false);
+  const [selectedServicePlatform, setSelectedServicePlatform] = useState('Select Platform');
+  // Profile data state (displayed on main profile screen)
+  const [profileName, setProfileName] = useState('Dylan Nazarian');
+  const [profileUsername, setProfileUsername] = useState('Nazarian');
+  const [profilePronouns, setProfilePronouns] = useState('he/him');
+  const [profileGrade, setProfileGrade] = useState('RHS 28');
+  const [profilePictureMain, setProfilePictureMain] = useState<string | null>(null);
+  const [schoolName, setSchoolName] = useState('Roslyn High School');
+  const [graduationYear, setGraduationYear] = useState('20208');
+  const [showSchoolInfoModal, setShowSchoolInfoModal] = useState(false);
+  
+  // Edit Profile modal state
+  const [showEditProfileModal, setShowEditProfileModal] = useState(false);
+  const [editName, setEditName] = useState('Dylan Nazarian');
+  const [editUsername, setEditUsername] = useState('choose_username');
+  const [editPronouns, setEditPronouns] = useState('he/him');
+  const [editGender, setEditGender] = useState('Male');
+  const [editGrade, setEditGrade] = useState('RHS 28');
+  const [profilePicture, setProfilePicture] = useState<string | null>(null);
 
   // Story data
   const stories = [{
@@ -153,7 +178,7 @@ export default function DashboardScreen({
                 <div className="flex items-center gap-4">
                   <GraduationCap className="w-10 h-10 text-blue-500" />
                   <div>
-                    <h1 className="text-3xl font-bold text-white">Home</h1>
+                    <h1 className="text-3xl font-bold text-white">StudentQuest</h1>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -227,7 +252,7 @@ export default function DashboardScreen({
                     <Settings className="w-7 h-7 text-blue-500" />
                     <span className="text-lg text-white font-medium">Set Academic Goals</span>
                   </button>
-                  <button className="w-full flex items-center gap-5 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
+                  <button onClick={() => setShowServiceHoursModal(true)} className="w-full flex items-center gap-5 px-8 py-5 bg-gray-900 hover:bg-gray-800 rounded-xl transition-colors text-left">
                     <Heart className="w-7 h-7 text-blue-500" />
                     <span className="text-lg text-white font-medium">Track Service Hours</span>
                   </button>
@@ -932,72 +957,93 @@ export default function DashboardScreen({
           opacity: 1
         }} exit={{
           opacity: 0
-        }} className="w-full px-12 py-12 bg-black">
-              {/* Profile Header Section */}
-              <div className="max-w-6xl mx-auto mb-12">
-                <div className="flex items-start gap-16">
-                  {/* Profile Picture with Royal Blue Border */}
+        }} className="w-full px-8 py-8 bg-black">
+              {/* Top Bar */}
+              <div className="flex items-center justify-between mb-8">
+                <h2 className="text-2xl font-normal text-white">@{profileUsername}</h2>
+                <button className="p-2 hover:bg-gray-900 rounded-lg transition-colors">
+                  <Settings className="w-6 h-6 text-white" />
+                </button>
+              </div>
+
+              {/* Profile Information Section */}
+              <div className="mb-8">
+                <div className="flex items-start gap-8 mb-6">
+                  {/* Profile Picture */}
                   <div className="flex-shrink-0">
-                    <div className="w-48 h-48 rounded-full border-4 border-blue-600 bg-transparent flex items-center justify-center">
-                      <span className="text-6xl font-bold text-white">DN</span>
+                    <div className="w-32 h-32 rounded-full border-2 border-blue-600 bg-gray-800 flex items-center justify-center overflow-hidden">
+                      {profilePictureMain ? (
+                        <img
+                          src={profilePictureMain}
+                          alt="Profile"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-4xl font-bold text-white">
+                          {profileName.split(' ').map(n => n[0]).join('').toUpperCase()}
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  {/* Profile Info Section */}
-                  <div className="flex-1">
-                    {/* Username */}
-                    <div className="mb-6">
-                      <h2 className="text-3xl font-normal text-white">dnazarian2</h2>
+                  {/* Statistics */}
+                  <div className="flex items-center gap-8 flex-1">
+                    <div className="text-center">
+                      <div className="text-2xl font-semibold text-white">0</div>
+                      <div className="text-sm text-gray-400">Posts</div>
                     </div>
-
-                    {/* Statistics */}
-                    <div className="flex items-center gap-12 mb-8">
-                      <div className="text-center">
-                        <span className="text-2xl font-semibold text-white">548</span>
-                        <span className="text-xl text-gray-400 ml-1">posts</span>
-                      </div>
-                      <div className="text-center">
-                        <span className="text-2xl font-semibold text-white">2,949</span>
-                        <span className="text-xl text-gray-400 ml-1">followers</span>
-                      </div>
-                      <div className="text-center">
-                        <span className="text-2xl font-semibold text-white">2,343</span>
-                        <span className="text-xl text-gray-400 ml-1">following</span>
-                      </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-semibold text-white">8</div>
+                      <div className="text-sm text-gray-400">Friends</div>
                     </div>
-
-                    {/* Bio Section */}
-                    <div className="mb-8">
-                      <div className="mb-2">
-                        <span className="text-xl font-bold text-white">Dylan Nazarian</span>
-                      </div>
-                      <div className="mb-2">
-                        <span className="text-xl text-blue-500 hover:text-blue-400 cursor-pointer">@dnazarian2</span>
-                        <span className="text-xl text-white ml-2">• Student</span>
-                      </div>
-                      <div className="mb-2">
-                        <span className="text-xl text-white">Drive smarter & faster business impact from Social 💙 All-in-one social media management tool with deep integrations—</span>
-                        <button className="text-xl text-gray-400 hover:text-white ml-1">more</button>
-                      </div>
-                      <div>
-                        <a href="#" className="text-xl text-blue-500 hover:text-blue-400 flex items-center gap-1">
-                          <span>studentquest.app</span>
-                          <ExternalLink className="w-4 h-4" />
-                        </a>
-                      </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-semibold text-white">0</div>
+                      <div className="text-sm text-gray-400">Likes</div>
                     </div>
                   </div>
                 </div>
+
+                {/* User Name and Pronouns */}
+                <div className="mb-3 flex items-center gap-3">
+                  <div className="text-2xl font-bold text-white">{profileName}</div>
+                  <div className="text-lg text-gray-300">{profilePronouns}</div>
+                </div>
+
+                {/* Tag/Affiliation */}
+                <div className="mb-6">
+                  <button
+                    onClick={() => setShowSchoolInfoModal(true)}
+                    className="inline-flex items-center px-6 py-2.5 rounded-full border-2 border-blue-600 bg-blue-600/20 hover:bg-blue-600/30 transition-colors"
+                  >
+                    <span className="text-white text-sm font-medium">{profileGrade}</span>
+                  </button>
+                </div>
+
+                {/* Edit Profile Button */}
+                <button 
+                  onClick={() => {
+                    // Initialize edit fields with current profile data
+                    setEditName(profileName);
+                    setEditUsername(profileUsername);
+                    setEditPronouns(profilePronouns);
+                    setEditGrade(profileGrade);
+                    setProfilePicture(profilePictureMain);
+                    setShowEditProfileModal(true);
+                  }}
+                  className="w-full px-6 py-3 bg-gray-900 hover:bg-gray-800 rounded-xl text-white font-semibold transition-colors"
+                >
+                  Edit Profile
+                </button>
               </div>
 
               {/* Content Navigation Tabs */}
-              <div className="max-w-6xl mx-auto mb-8 border-t border-gray-800">
-                <div className="flex items-center justify-center gap-16">
+              <div className="mb-6 border-b border-gray-800">
+                <div className="flex items-center justify-center gap-12">
                   <button 
                     onClick={() => setProfileTab('posts')}
-                    className={`flex items-center gap-2 px-6 py-4 border-t-2 transition-colors ${
+                    className={`flex items-center gap-2 px-4 py-4 border-b-2 transition-colors ${
                       profileTab === 'posts' 
-                        ? 'border-blue-500 text-white' 
+                        ? 'border-blue-600 text-white' 
                         : 'border-transparent text-gray-400 hover:text-white'
                     }`}
                   >
@@ -1006,9 +1052,9 @@ export default function DashboardScreen({
                   </button>
                   <button 
                     onClick={() => setProfileTab('liked')}
-                    className={`flex items-center gap-2 px-6 py-4 border-t-2 transition-colors ${
+                    className={`flex items-center gap-2 px-4 py-4 border-b-2 transition-colors ${
                       profileTab === 'liked' 
-                        ? 'border-blue-500 text-white' 
+                        ? 'border-blue-600 text-white' 
                         : 'border-transparent text-gray-400 hover:text-white'
                     }`}
                   >
@@ -1016,6 +1062,27 @@ export default function DashboardScreen({
                     <span className="text-sm font-semibold uppercase tracking-wider">Liked</span>
                   </button>
                 </div>
+              </div>
+
+              {/* Content Display Area */}
+              <div className="flex flex-col items-center justify-center py-16">
+                {profileTab === 'posts' ? (
+                  <>
+                    <div className="mb-4">
+                      <svg className="w-24 h-24 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                      </svg>
+                    </div>
+                    <div className="text-xl text-white">No posts yet</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="mb-4">
+                      <Heart className="w-24 h-24 text-white" strokeWidth={1.5} />
+                    </div>
+                    <div className="text-xl text-white">No liked posts yet</div>
+                  </>
+                )}
               </div>
             </motion.div>}
 
@@ -1190,7 +1257,15 @@ export default function DashboardScreen({
             >
               {/* Header */}
               <div className="flex items-center justify-between mb-8">
-                <h2 className="text-2xl font-bold text-white">Grading System</h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-2xl font-bold text-white">Grading System</h2>
+                  <button
+                    onClick={() => setShowGradingInfoModal(true)}
+                    className="p-1 hover:bg-gray-900 rounded-lg transition-colors"
+                  >
+                    <Info className="w-5 h-5 text-blue-500" />
+                  </button>
+                </div>
                 <button
                   onClick={() => setShowGradingModal(false)}
                   className="text-blue-500 hover:text-blue-400 font-medium"
@@ -1215,11 +1290,48 @@ export default function DashboardScreen({
               <div className="mb-6">
                 <label className="block text-white mb-2 font-medium">Select Platform</label>
                 <div className="relative">
-                  <div className="flex items-center gap-3 px-4 py-3 bg-gray-900 rounded-xl border border-gray-800">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowPlatformDropdown(!showPlatformDropdown);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 bg-gray-900 rounded-xl border border-gray-800 hover:border-gray-700 transition-colors"
+                  >
                     <Building2 className="w-5 h-5 text-blue-500" />
-                    <span className="flex-1 text-white">{selectedPlatform}</span>
-                    <ChevronDown className="w-5 h-5 text-gray-400" />
-                  </div>
+                    <span className="flex-1 text-left text-white">{selectedPlatform}</span>
+                    <ChevronDown className={`w-5 h-5 text-gray-400 transition-transform ${showPlatformDropdown ? 'rotate-180' : ''}`} />
+                  </button>
+                  
+                  {/* Dropdown Options */}
+                  {showPlatformDropdown && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[55]"
+                        onClick={() => setShowPlatformDropdown(false)}
+                      />
+                      <div className="absolute z-[60] w-full mt-2 bg-gray-900 rounded-xl border border-gray-800 shadow-lg max-h-60 overflow-y-auto">
+                        {platforms.map((platform) => (
+                          <button
+                            key={platform}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedPlatform(platform);
+                              setShowPlatformDropdown(false);
+                            }}
+                            className={`w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-800 transition-colors text-left ${
+                              selectedPlatform === platform ? 'bg-gray-800' : ''
+                            }`}
+                          >
+                            <Building2 className="w-5 h-5 text-blue-500" />
+                            <span className="text-white">{platform}</span>
+                            {selectedPlatform === platform && (
+                              <Check className="w-4 h-4 text-blue-500 ml-auto" />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -1285,6 +1397,74 @@ export default function DashboardScreen({
         )}
       </AnimatePresence>
 
+      {/* Grading System Info Modal */}
+      <AnimatePresence>
+        {showGradingInfoModal && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowGradingInfoModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold text-white">Why We Need Your Login</h2>
+                <button
+                  onClick={() => setShowGradingInfoModal(false)}
+                  className="p-2 hover:bg-gray-900 rounded-lg transition-colors"
+                >
+                  <X className="w-5 h-5 text-white" />
+                </button>
+              </div>
+
+              {/* Content */}
+              <div className="space-y-4 mb-6">
+                <p className="text-white leading-relaxed">
+                  Connecting your grading system allows StudentQuest to provide you with personalized insights and recommendations based on your academic performance.
+                </p>
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3">
+                    <Check className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
+                    <p className="text-white">Track your grades and academic progress in real-time</p>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <Check className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
+                    <p className="text-white">Receive personalized study recommendations based on your performance</p>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <Check className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
+                    <p className="text-white">Get early alerts for assignments and upcoming deadlines</p>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <Check className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
+                    <p className="text-white">Access detailed analytics to identify areas for improvement</p>
+                  </div>
+                </div>
+                <p className="text-gray-400 text-sm mt-4">
+                  Your credentials are encrypted and stored securely. We never share your information with third parties.
+                </p>
+              </div>
+
+              {/* Close Button */}
+              <button
+                onClick={() => setShowGradingInfoModal(false)}
+                className="w-full px-6 py-3 bg-blue-500 hover:bg-blue-600 rounded-xl text-white font-semibold transition-colors"
+              >
+                Got it
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* Digital Classroom Modal */}
       <AnimatePresence>
         {showClassroomModal && (
@@ -1313,18 +1493,10 @@ export default function DashboardScreen({
                 </button>
               </div>
 
-              {/* Chat Bubble Icon with Pen */}
+              {/* Classroom Icon */}
               <div className="flex justify-center mb-8">
                 <div className="relative">
-                  <div className="relative w-32 h-32">
-                    <MessageSquare className="w-32 h-32 text-blue-500" style={{ filter: 'drop-shadow(0 0 20px rgba(59, 130, 246, 0.5))' }} />
-                    <div className="absolute top-4 left-1/2 transform -translate-x-1/2 flex gap-1">
-                      <div className="w-2 h-2 rounded-full bg-white"></div>
-                      <div className="w-2 h-2 rounded-full bg-white"></div>
-                      <div className="w-2 h-2 rounded-full bg-white"></div>
-                    </div>
-                    <PenTool className="w-8 h-8 text-blue-500 absolute -top-2 -right-2" style={{ filter: 'drop-shadow(0 0 10px rgba(59, 130, 246, 0.5))' }} />
-                  </div>
+                  <School className="w-32 h-32 text-blue-500" style={{ filter: 'drop-shadow(0 0 20px rgba(59, 130, 246, 0.5))' }} />
                 </div>
               </div>
 
@@ -1337,14 +1509,48 @@ export default function DashboardScreen({
               <div className="mb-6">
                 <label className="block text-white mb-2 font-medium">Select Platform</label>
                 <div className="relative">
-                  <div className="flex items-center gap-3 px-4 py-3 bg-gray-900 rounded-xl border border-gray-800">
-                    <div className="relative">
-                      <MessageSquare className="w-5 h-5 text-blue-500" />
-                      <PenTool className="w-3 h-3 text-blue-500 absolute -top-1 -right-1" />
-                    </div>
-                    <span className="flex-1 text-white">{selectedClassroomPlatform}</span>
-                    <ChevronDown className="w-5 h-5 text-gray-400" />
-                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowClassroomPlatformDropdown(!showClassroomPlatformDropdown);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 bg-gray-900 rounded-xl border border-gray-800 hover:border-gray-700 transition-colors"
+                  >
+                    <School className="w-5 h-5 text-blue-500" />
+                    <span className="flex-1 text-left text-white">{selectedClassroomPlatform}</span>
+                    <ChevronDown className={`w-5 h-5 text-gray-400 transition-transform ${showClassroomPlatformDropdown ? 'rotate-180' : ''}`} />
+                  </button>
+                  
+                  {/* Dropdown Options */}
+                  {showClassroomPlatformDropdown && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[55]"
+                        onClick={() => setShowClassroomPlatformDropdown(false)}
+                      />
+                      <div className="absolute z-[60] w-full mt-2 bg-gray-900 rounded-xl border border-gray-800 shadow-lg max-h-60 overflow-y-auto">
+                        {classroomPlatforms.map((platform) => (
+                          <button
+                            key={platform}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedClassroomPlatform(platform);
+                              setShowClassroomPlatformDropdown(false);
+                            }}
+                            className={`w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-800 transition-colors text-left ${
+                              selectedClassroomPlatform === platform ? 'bg-gray-800' : ''
+                            }`}
+                          >
+                            <School className="w-5 h-5 text-blue-500" />
+                            <span className="text-white">{platform}</span>
+                            {selectedClassroomPlatform === platform && (
+                              <Check className="w-4 h-4 text-blue-500 ml-auto" />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -1477,6 +1683,307 @@ export default function DashboardScreen({
                 <Check className="w-4 h-4 text-green-500" />
                 <span className="text-sm text-gray-400">Your data is encrypted and secure</span>
               </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Service Hours Modal */}
+      <AnimatePresence>
+        {showServiceHoursModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowServiceHoursModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-12">
+                <h2 className="text-2xl font-bold text-white flex-1 text-center">Service Hours</h2>
+                <button
+                  onClick={() => setShowServiceHoursModal(false)}
+                  className="text-blue-500 hover:text-blue-400 font-medium"
+                >
+                  Cancel
+                </button>
+              </div>
+
+              {/* Heart Icon */}
+              <div className="flex justify-center mb-8">
+                <Heart className="w-24 h-24 text-blue-500 fill-blue-500" />
+              </div>
+
+              {/* Main Title */}
+              <h3 className="text-2xl font-bold text-white text-center mb-8">
+                Service Hours Tracker
+              </h3>
+
+              {/* Select Platform */}
+              <div className="mb-6">
+                <label className="block text-white mb-2 font-medium">Select Platform</label>
+                <div className="relative">
+                  <div className="flex items-center gap-3 px-4 py-3 bg-gray-900 rounded-xl border border-gray-700">
+                    <Heart className="w-5 h-5 text-blue-500" />
+                    <span className="flex-1 text-white">{selectedServicePlatform}</span>
+                    <ChevronDown className="w-5 h-5 text-white" />
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Profile Modal */}
+      <AnimatePresence>
+        {showEditProfileModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowEditProfileModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800 max-h-[90vh] overflow-y-auto"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-6 pb-4 border-b border-blue-600">
+                <button
+                  onClick={() => setShowEditProfileModal(false)}
+                  className="p-2 hover:bg-gray-900 rounded-lg transition-colors"
+                >
+                  <ArrowLeft className="w-6 h-6 text-white" />
+                </button>
+                <h2 className="text-2xl font-bold text-white">Edit Profile</h2>
+                <button
+                  onClick={() => {
+                    // Save changes to profile
+                    setProfileName(editName);
+                    setProfileUsername(editUsername);
+                    setProfilePronouns(editPronouns);
+                    setProfileGrade(editGrade);
+                    setProfilePictureMain(profilePicture);
+                    setShowEditProfileModal(false);
+                  }}
+                  className="text-gray-400 hover:text-white font-medium"
+                >
+                  Done
+                </button>
+              </div>
+
+              {/* Profile Picture */}
+              <div className="flex flex-col items-center mb-8">
+                <div className="relative mb-3">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                          setProfilePicture(reader.result as string);
+                        };
+                        reader.readAsDataURL(file);
+                      }
+                    }}
+                    className="hidden"
+                    id="profile-picture-upload"
+                  />
+                  <label
+                    htmlFor="profile-picture-upload"
+                    className="cursor-pointer"
+                  >
+                    <div className="w-32 h-32 rounded-full border-2 border-blue-600 bg-black flex items-center justify-center overflow-hidden">
+                      {profilePicture ? (
+                        <img
+                          src={profilePicture}
+                          alt="Profile"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-5xl font-bold text-gray-400">U</span>
+                      )}
+                    </div>
+                  </label>
+                </div>
+                <label
+                  htmlFor="profile-picture-upload"
+                  className="text-white text-sm hover:text-blue-400 transition-colors cursor-pointer"
+                >
+                  Tap to change photo
+                </label>
+              </div>
+
+              {/* Name Field */}
+              <div className="mb-6">
+                <label className="block text-white mb-2 font-medium">
+                  Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="Enter your full name"
+                  className="w-full px-4 py-3 bg-gray-900 rounded-xl border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              {/* Username Field */}
+              <div className="mb-6">
+                <label className="block text-white mb-2 font-medium">
+                  Username <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={editUsername}
+                  onChange={(e) => setEditUsername(e.target.value)}
+                  placeholder="Enter your username"
+                  className="w-full px-4 py-3 bg-gray-900 rounded-xl border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              {/* Pronouns Field */}
+              <div className="mb-6">
+                <label className="block text-white mb-2 font-medium">
+                  Pronouns <span className="text-gray-400 text-sm">(optional)</span>
+                </label>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setEditPronouns('they/them')}
+                    className={`flex-1 px-4 py-3 rounded-xl font-medium transition-colors ${
+                      editPronouns === 'they/them'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-900 text-white hover:bg-gray-800'
+                    }`}
+                  >
+                    they/them
+                  </button>
+                  <button
+                    onClick={() => setEditPronouns('she/her')}
+                    className={`flex-1 px-4 py-3 rounded-xl font-medium transition-colors ${
+                      editPronouns === 'she/her'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-900 text-white hover:bg-gray-800'
+                    }`}
+                  >
+                    she/her
+                  </button>
+                  <button
+                    onClick={() => setEditPronouns('he/him')}
+                    className={`flex-1 px-4 py-3 rounded-xl font-medium transition-colors ${
+                      editPronouns === 'he/him'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-900 text-white hover:bg-gray-800'
+                    }`}
+                  >
+                    he/him
+                  </button>
+                </div>
+              </div>
+
+              {/* Gender Field */}
+              <div className="mb-6">
+                <label className="block text-white mb-2 font-medium">
+                  Gender <span className="text-gray-400 text-sm">(optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={editGender}
+                  onChange={(e) => setEditGender(e.target.value)}
+                  placeholder="Enter your gender"
+                  className="w-full px-4 py-3 bg-gray-900 rounded-xl border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              {/* Grade Field */}
+              <div className="mb-6">
+                <label className="block text-white mb-2 font-medium">Grade</label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={editGrade}
+                    onChange={(e) => setEditGrade(e.target.value)}
+                    placeholder="Enter your grade"
+                    className="w-full px-4 py-3 pr-12 bg-gray-900 rounded-xl border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
+                  />
+                  <Lock className="w-5 h-5 text-gray-400 absolute right-4 top-1/2 transform -translate-y-1/2" />
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* School Info Modal */}
+      <AnimatePresence>
+        {showSchoolInfoModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setShowSchoolInfoModal(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative bg-black rounded-2xl p-8 max-w-md w-full border border-gray-800"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-8">
+                <h2 className="text-2xl font-bold text-white">School Information</h2>
+                <button
+                  onClick={() => setShowSchoolInfoModal(false)}
+                  className="p-2 hover:bg-gray-900 rounded-lg transition-colors"
+                >
+                  <X className="w-6 h-6 text-white" />
+                </button>
+              </div>
+
+              {/* School Icon */}
+              <div className="flex justify-center mb-8">
+                <School className="w-24 h-24 text-blue-600" style={{ filter: 'drop-shadow(0 0 20px rgba(37, 99, 235, 0.5))' }} />
+              </div>
+
+              {/* School Name */}
+              <div className="mb-6">
+                <label className="block text-gray-400 mb-2 text-sm font-medium">School</label>
+                <div className="px-4 py-3 bg-gray-900 rounded-xl border border-gray-800">
+                  <span className="text-xl font-semibold text-white">{schoolName}</span>
+                </div>
+              </div>
+
+              {/* Graduation Year */}
+              <div className="mb-6">
+                <label className="block text-gray-400 mb-2 text-sm font-medium">Graduation Year</label>
+                <div className="px-4 py-3 bg-gray-900 rounded-xl border border-gray-800">
+                  <span className="text-xl font-semibold text-white">{graduationYear}</span>
+                </div>
+              </div>
+
+              {/* Close Button */}
+              <button
+                onClick={() => setShowSchoolInfoModal(false)}
+                className="w-full px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-xl text-white font-semibold transition-colors"
+              >
+                Close
+              </button>
             </motion.div>
           </div>
         )}
