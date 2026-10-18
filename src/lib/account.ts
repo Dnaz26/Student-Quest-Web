@@ -1,0 +1,239 @@
+import { isLocale, type BillingCycle, type DreamSchoolRecord, type Frame, type Locale, type Profile, type SavedScores } from "@/onboarding/types";
+import { cleanDomain } from "./collegeSearch";
+import { getSupabase } from "./supabase";
+
+export type AccountView = {
+  finished: boolean;
+  username: string;
+  major: string;
+  grade: string;
+  rank: string;
+  scores: SavedScores;
+  dreamSchools: string[];
+  dreamSchoolRecords: DreamSchoolRecord[];
+  selectedDreamSchoolId: string | null;
+  fullName: string;
+  highSchool: string;
+  gpaUnweighted: string;
+  gpaWeighted: string;
+  sat: string;
+  act: string;
+  photo: string;
+  pro: boolean;
+  promoWolves: boolean;
+  renewalCancelled: boolean;
+  downgradeAt: string | null;
+  billingCycle: BillingCycle | null;
+  memberSince: string | null;
+  language: Locale | null;
+};
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function score(value: unknown): number {
+  const number = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
+  return Number.isFinite(number) ? Math.round(number) : 0;
+}
+
+function payloadOf(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function photoUrl(value: unknown): string {
+  const raw = text(value);
+  if (!raw) return "";
+  if (raw.startsWith("data:")) return raw;
+  return `data:image/jpeg;base64,${raw}`;
+}
+
+function splitName(fullName: string): { firstName: string; lastName: string } {
+  const parts = fullName.split(/\s+/).filter(Boolean);
+  return { firstName: parts[0] ?? "", lastName: parts.slice(1).join(" ") };
+}
+
+function finite(value: unknown): number | null {
+  const number = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
+  return Number.isFinite(number) ? number : null;
+}
+
+function dreamSchoolRecords(target: Record<string, unknown>, onboardingDream: string): DreamSchoolRecord[] {
+  const schools = Array.isArray(target.schools) ? target.schools : [];
+  const records: DreamSchoolRecord[] = [];
+  for (const school of schools) {
+    if (!school || typeof school !== "object") continue;
+    const row = school as Record<string, unknown>;
+    const name = text(row.name) || text(row.display_name);
+    if (!name || records.some((item) => item.name === name)) continue;
+    const rate = finite(row.acceptance_rate);
+    const sat = finite(row.average_sat);
+    records.push({
+      id: text(row.institution_id) || name,
+      name,
+      domain: cleanDomain(text(row.website_domain)),
+      acceptancePercent: rate != null && rate < 0 ? null : rate,
+      averageSat: sat != null && sat > 0 ? Math.round(sat) : null,
+    });
+    if (records.length === 3) break;
+  }
+  const primary = text(target.primary_school_name);
+  if (records.length === 0 && primary) records.push({ id: text(target.primary_school_id) || primary, name: primary, domain: null, acceptancePercent: null, averageSat: null });
+  if (records.length === 0 && onboardingDream && onboardingDream !== "Undecided") {
+    records.push({ id: onboardingDream, name: onboardingDream, domain: null, acceptancePercent: null, averageSat: null });
+  }
+  return records;
+}
+
+export async function loadAccount(): Promise<AccountView> {
+  const { data, error } = await getSupabase()
+    .from("studentquest_tab_snapshots")
+    .select("snapshot_key, payload")
+    .in("snapshot_key", ["onboarding", "home", "target"]);
+  if (error) throw new Error("snapshots");
+
+  const rows = (data ?? []) as { snapshot_key: string; payload: unknown }[];
+  const onboarding = payloadOf(rows.find((row) => row.snapshot_key === "onboarding")?.payload);
+  const home = payloadOf(rows.find((row) => row.snapshot_key === "home")?.payload);
+  const target = payloadOf(rows.find((row) => row.snapshot_key === "target")?.payload);
+  const records = dreamSchoolRecords(target, text(onboarding.dream_school));
+  const selected = text(target.selected_school_id);
+  const ends = timeValue(home.premium_access_ends_at);
+  const renewalCancelled = home.premium_renewal_cancelled === true;
+  const promoWolves = text(home.promo_redeemed).toLowerCase() === "wolves";
+  const ended = renewalCancelled && ends != null && new Date(ends).getTime() <= Date.now();
+  const cycle = text(home.premium_billing_cycle);
+  const language = text(home.welcome_language_code);
+
+  return {
+    finished: onboarding.has_finished_post_signup_onboarding === true,
+    username: text(home.username),
+    major: text(home.selected_major),
+    grade: text(home.grade_choice),
+    rank: text(home.rank_tier),
+    scores: {
+      overall: score(home.overall_ovr),
+      academics: score(home.academics_score),
+      testing: score(home.testing_score),
+      activities: score(home.extracurriculars_score),
+      essay: score(home.essay_score),
+      recommendations: score(home.recommendations_score),
+      improvement: score(home.improvement_score),
+    },
+    dreamSchools: records.map((school) => school.name),
+    dreamSchoolRecords: records,
+    selectedDreamSchoolId: records.some((school) => school.id === selected) ? selected : (records[0]?.id ?? null),
+    fullName: text(home.full_name),
+    highSchool: text(home.high_school),
+    gpaUnweighted: text(home.gpa_unweighted),
+    gpaWeighted: text(home.gpa_weighted),
+    sat: text(home.sat_total_score),
+    act: text(home.act_composite_score),
+    photo: photoUrl(home.avatar_base64),
+    pro: !ended && (text(home.account_plan).toLowerCase() === "pro" || promoWolves),
+    promoWolves: !ended && promoWolves,
+    renewalCancelled: !ended && renewalCancelled,
+    downgradeAt: ended ? null : ends,
+    billingCycle: cycle === "monthly" || cycle === "yearly" ? cycle : null,
+    memberSince: timeValue(home.premium_member_since),
+    language: isLocale(language) ? language : null,
+  };
+}
+
+function timeValue(value: unknown): string | null {
+  if (typeof value === "number" && value > 0) return new Date(value > 10_000_000_000 ? value : value * 1000).toISOString();
+  const raw = text(value);
+  if (!raw) return null;
+  const asNumber = Number(raw);
+  if (Number.isFinite(asNumber) && asNumber > 1_000_000_000) {
+    return new Date(asNumber > 10_000_000_000 ? asNumber : asNumber * 1000).toISOString();
+  }
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+export function profileFromAccount(account: AccountView): Partial<Profile> {
+  const names = splitName(account.fullName);
+  return {
+    signedIn: true,
+    name: account.fullName,
+    firstName: names.firstName,
+    lastName: names.lastName,
+    username: account.username,
+    major: account.major || null,
+    grade: account.grade || null,
+    school: account.highSchool,
+    gpaUnweighted: account.gpaUnweighted,
+    gpaWeighted: account.gpaWeighted,
+    sat: account.sat,
+    act: account.act,
+    photo: account.photo,
+    pro: account.pro,
+    promoWolves: account.promoWolves,
+    renewalCancelled: account.renewalCancelled,
+    downgradeAt: account.downgradeAt,
+    billingCycle: account.billingCycle,
+    memberSince: account.memberSince,
+    ...(account.language ? { languageCode: account.language } : {}),
+    rankTier: account.rank,
+    savedScores: account.scores,
+    finished: account.finished,
+    dreamSchool: account.dreamSchools[0] ?? null,
+    dreamSchools: account.dreamSchools,
+    dreamSchoolRecords: account.dreamSchoolRecords,
+    selectedDreamSchoolId: account.selectedDreamSchoolId,
+  };
+}
+
+export function framesForAccount(account: AccountView): Frame[] {
+  return account.finished ? [{ step: "app" }] : [{ step: "welcome" }, { step: "discovery" }];
+}
+
+export async function openApprovedSession(tokenHash: string): Promise<AccountView> {
+  const { error } = await getSupabase().auth.verifyOtp({ token_hash: tokenHash, type: "email" });
+  if (error) throw new Error("verify");
+  return loadAccount();
+}
+
+export async function saveHomeProfile(profile: Profile): Promise<void> {
+  if (!profile.signedIn || !profile.savedScores) return;
+  const { data } = await getSupabase().auth.getUser();
+  const userId = data.user?.id;
+  if (!userId) return;
+  const scores = profile.savedScores;
+  await getSupabase().from("studentquest_tab_snapshots").upsert(
+    {
+      user_id: userId,
+      snapshot_key: "home",
+      payload: {
+        user_id: userId,
+        full_name: profile.name,
+        username: profile.username,
+        selected_major: profile.major ?? "",
+        grade_choice: profile.grade ?? "",
+        high_school: profile.school,
+        overall_ovr: scores.overall,
+        academics_score: scores.academics,
+        testing_score: scores.testing,
+        extracurriculars_score: scores.activities,
+        essay_score: scores.essay,
+        recommendations_score: scores.recommendations,
+        improvement_score: scores.improvement,
+        rank_tier: profile.rankTier,
+        gpa_unweighted: profile.gpaUnweighted,
+        gpa_weighted: profile.gpaWeighted,
+        sat_total_score: profile.sat,
+        act_composite_score: profile.act,
+        account_plan: profile.pro || profile.promoWolves ? "Pro" : "Free",
+        promo_redeemed: profile.promoWolves ? "Wolves" : "",
+        premium_billing_cycle: profile.billingCycle ?? "",
+        premium_member_since: profile.memberSince ?? "",
+        premium_renewal_cancelled: profile.renewalCancelled,
+        premium_access_ends_at: profile.downgradeAt ?? "",
+        welcome_language_code: profile.languageCode,
+        avatar_base64: profile.photo,
+      },
+    },
+    { onConflict: "user_id,snapshot_key" },
+  );
+}

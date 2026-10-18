@@ -1,0 +1,368 @@
+export type CollegeSuggestion = {
+  id: string;
+  name: string;
+  city: string;
+  state: string;
+  domain: string | null;
+};
+
+export type CatalogCollege = {
+  name: string;
+  domain: string | null;
+  acceptancePercent: number | null;
+  averageSat: number | null;
+  averageAct: number | null;
+  averageGpa: number | null;
+  tuition: number | null;
+  city: string;
+  state: string;
+  enrollment: number | null;
+  setting: string | null;
+  schoolType: string | null;
+  programs?: string[];
+  netCost?: number | null;
+};
+
+const COLLEGE_DATA_URL = "https://api.collegedata.fyi/rest/v1";
+const STUDENTQUEST_URL = "https://zxqvhyqvcwwgavxabrog.supabase.co";
+
+function collegeDataKey(): string {
+  const key = import.meta.env.VITE_COLLEGEDATA_ANON_KEY?.trim() ?? "";
+  const url = import.meta.env.VITE_COLLEGEDATA_URL?.trim() || COLLEGE_DATA_URL;
+  if (!key || url !== COLLEGE_DATA_URL) throw new Error("college data");
+  return key;
+}
+
+function studentQuestKey(): string {
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? "";
+  if (!key) throw new Error("missing anon");
+  return key;
+}
+
+export function cleanDomain(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const domain = value
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .split("/")[0]
+    ?.trim();
+  return domain || null;
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function finite(value: unknown): number | null {
+  const number = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
+  return Number.isFinite(number) ? number : null;
+}
+
+export function googleFavicon(domain: string): string {
+  const url = new URL("https://www.google.com/s2/favicons");
+  url.searchParams.set("domain", domain);
+  url.searchParams.set("sz", "256");
+  return url.toString();
+}
+
+function escapeFilter(value: string): string {
+  return value.replace(/[%*,().]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+const SEARCH_ALIASES: Record<string, string> = {
+  mit: "Massachusetts Institute of Technology",
+  michigan: "University of Michigan-Ann Arbor",
+  umich: "University of Michigan-Ann Arbor",
+  "u of m": "University of Michigan-Ann Arbor",
+  harvard: "Harvard University",
+  ucla: "University of California Los Angeles",
+  usc: "University of Southern California",
+  nyu: "New York University",
+  cmu: "Carnegie Mellon",
+  upenn: "University of Pennsylvania",
+  berkeley: "University of California Berkeley",
+  "georgia tech": "Georgia Institute of Technology",
+  gatech: "Georgia Institute of Technology",
+  caltech: "California Institute of Technology",
+};
+
+async function fetchCollegeRows(needle: string, cap: number, signal: AbortSignal): Promise<CollegeSuggestion[]> {
+  const key = collegeDataKey();
+  const url = new URL(`${COLLEGE_DATA_URL}/institution_directory`);
+  url.searchParams.set("select", "school_id,school_name,city,state,website_url");
+  url.searchParams.set("school_name", `ilike.*${needle}*`);
+  url.searchParams.set("order", "school_name.asc");
+  url.searchParams.set("limit", String(cap));
+  const response = await fetch(url, {
+    signal,
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "X-CollegeData-Client": "StudentQuest",
+      Accept: "application/json",
+    },
+  });
+  if (!response.ok) throw new Error("search");
+  const rows = (await response.json()) as Record<string, unknown>[];
+  return rows
+    .map((row) => ({
+      id: text(row.school_id),
+      name: text(row.school_name),
+      city: text(row.city),
+      state: text(row.state),
+      domain: cleanDomain(text(row.website_url)),
+    }))
+    .filter((row) => row.id && row.name);
+}
+
+export async function searchColleges(query: string, signal: AbortSignal, limit = 8): Promise<CollegeSuggestion[]> {
+  const needle = escapeFilter(query);
+  if (!needle) return [];
+  const cap = Math.min(40, Math.max(1, limit));
+  const alias = SEARCH_ALIASES[needle.toLowerCase()];
+  const batches = await Promise.all([
+    fetchCollegeRows(needle, cap, signal),
+    alias ? fetchCollegeRows(escapeFilter(alias), 8, signal) : Promise.resolve([]),
+  ]);
+  const seen = new Set<string>();
+  const suggestions = batches.flat().filter((row) => {
+    if (seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  });
+  const lower = needle.toLowerCase();
+  const aliasLower = alias?.toLowerCase() ?? "";
+  suggestions.sort((left, right) => {
+    const rank = (name: string) => {
+      const value = name.toLowerCase();
+      if (aliasLower && value === aliasLower) return 0;
+      if (value.startsWith(lower) || (aliasLower && value.startsWith(aliasLower))) return 1;
+      return 2;
+    };
+    const difference = rank(left.name) - rank(right.name);
+    if (difference !== 0) return difference;
+    return left.name.localeCompare(right.name);
+  });
+  return suggestions.slice(0, cap);
+}
+
+function acceptancePercent(row: Record<string, unknown>): number | null {
+  const scorecard = finite(row.scorecard_admission_rate);
+  if (scorecard != null) {
+    if (scorecard < 0) return null;
+    return scorecard <= 1 ? scorecard * 100 : scorecard;
+  }
+  const rate = finite(row.acceptance_rate);
+  if (rate == null || rate < 0) return null;
+  return rate <= 1 ? rate * 100 : rate;
+}
+
+export async function lookupCatalogCollege(name: string, signal?: AbortSignal): Promise<CatalogCollege | null> {
+  const alias = SEARCH_ALIASES[name.trim().toLowerCase()];
+  const needle = escapeFilter(alias || name);
+  if (!needle) return null;
+  const key = studentQuestKey();
+  const url = new URL(`${STUDENTQUEST_URL}/rest/v1/colleges`);
+  url.searchParams.set(
+    "select",
+    "name,school_url,city,state,acceptance_rate,scorecard_admission_rate,sat_average,average_sat,act_average,average_act,average_gpa,tuition_in_state,tuition_out_of_state,estimated_total_cost,student_size,undergraduate_population,campus_setting,public_private",
+  );
+  url.searchParams.set("name", `ilike.*${needle}*`);
+  url.searchParams.set("order", "name.asc");
+  url.searchParams.set("limit", "8");
+  const response = await fetch(url, {
+    signal,
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      Accept: "application/json",
+    },
+  });
+  if (!response.ok) throw new Error("catalog");
+  const rows = (await response.json()) as Record<string, unknown>[];
+  const lower = needle.toLowerCase();
+  const row = rows.slice().sort((left, right) => {
+    const rank = (value: string) => (value === lower ? 0 : value.startsWith(lower) ? 1 : 2);
+    const leftName = text(left.name).toLowerCase();
+    const rightName = text(right.name).toLowerCase();
+    const difference = rank(leftName) - rank(rightName);
+    if (difference !== 0) return difference;
+    return leftName.length - rightName.length;
+  })[0];
+  if (!row) return null;
+  return catalogCollege(row, name);
+}
+
+const DISCOVER_SELECT =
+  "name,school_url,city,state,acceptance_rate,scorecard_admission_rate,sat_average,average_sat,act_average,average_act,average_gpa,tuition_in_state,tuition_out_of_state,estimated_total_cost,student_size,undergraduate_population,campus_setting,public_private";
+
+let discoverCatalogCache: CatalogCollege[] | null = null;
+
+export async function loadDiscoverCatalog(signal?: AbortSignal): Promise<CatalogCollege[]> {
+  if (discoverCatalogCache) return discoverCatalogCache;
+  const [selective, large] = await Promise.all([
+    fetchCollegePage("acceptance_rate.asc.nullslast", 800, signal),
+    fetchCollegePage("student_size.desc.nullslast", 800, signal),
+  ]);
+  const seen = new Set<string>();
+  const merged: CatalogCollege[] = [];
+  for (const college of [...selective, ...large]) {
+    const key = college.name.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(college);
+  }
+  discoverCatalogCache = merged;
+  return merged;
+}
+
+async function fetchCollegePage(order: string, limit: number, signal?: AbortSignal): Promise<CatalogCollege[]> {
+  const first = await requestCollegePage(order, limit, signal);
+  if (first.ok) return first.rows;
+  if (!order.includes("nullslast")) throw new Error("catalog");
+  const second = await requestCollegePage(order.replace(".nullslast", ""), limit, signal);
+  if (!second.ok) throw new Error("catalog");
+  return second.rows;
+}
+
+async function requestCollegePage(
+  order: string,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<{ ok: boolean; rows: CatalogCollege[] }> {
+  const key = studentQuestKey();
+  const url = new URL(`${STUDENTQUEST_URL}/rest/v1/colleges`);
+  url.searchParams.set("select", DISCOVER_SELECT);
+  url.searchParams.set("order", order);
+  url.searchParams.set("limit", String(limit));
+  const response = await fetchCatalog(url, signal, {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    Accept: "application/json",
+  });
+  if (!response.ok) return { ok: false, rows: [] };
+  const rows = (await response.json()) as Record<string, unknown>[];
+  if (!Array.isArray(rows)) return { ok: false, rows: [] };
+  return { ok: true, rows: rows.map((row) => catalogCollege(row, text(row.name))).filter((college) => college.name) };
+}
+
+export async function listChanceColleges(signal?: AbortSignal): Promise<CatalogCollege[]> {
+  const key = studentQuestKey();
+  const url = new URL(`${STUDENTQUEST_URL}/rest/v1/colleges`);
+  url.searchParams.set(
+    "select",
+    "name,school_url,city,state,acceptance_rate,scorecard_admission_rate,sat_average,average_sat,act_average,average_act,average_gpa,tuition_in_state,tuition_out_of_state,estimated_total_cost,student_size,undergraduate_population,campus_setting,public_private",
+  );
+  url.searchParams.set("acceptance_rate", "gte.1");
+  url.searchParams.set("order", "student_size.desc.nullslast");
+  url.searchParams.set("limit", "80");
+  const response = await fetchCatalog(url, signal, {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    Accept: "application/json",
+  });
+  if (!response.ok) throw new Error("catalog");
+  const rows = (await response.json()) as Record<string, unknown>[];
+  return rows.map((row) => catalogCollege(row, text(row.name))).filter((college) => college.name);
+}
+
+function catalogCollege(row: Record<string, unknown>, fallbackName: string): CatalogCollege {
+  const sat = finite(row.sat_average) ?? finite(row.average_sat);
+  const act = finite(row.act_average) ?? finite(row.average_act);
+  const gpa = finite(row.average_gpa);
+  const tuition = finite(row.tuition_out_of_state) ?? finite(row.tuition_in_state) ?? finite(row.estimated_total_cost);
+  const enrollment = finite(row.student_size) ?? finite(row.undergraduate_population);
+  return {
+    name: text(row.name) || fallbackName,
+    domain: cleanDomain(text(row.school_url)),
+    acceptancePercent: acceptancePercent(row),
+    averageSat: sat && sat > 0 ? Math.round(sat) : null,
+    averageAct: act && act > 0 ? Math.round(act) : null,
+    averageGpa: gpa && gpa > 0 ? gpa : null,
+    tuition: tuition && tuition > 0 ? Math.round(tuition) : null,
+    city: text(row.city),
+    state: text(row.state),
+    enrollment: enrollment && enrollment > 0 ? Math.round(enrollment) : null,
+    setting: text(row.campus_setting) || null,
+    schoolType: text(row.public_private) || null,
+    programs: programList(row),
+    netCost: finite(row.net_price) ?? finite(row.average_net_price),
+  };
+}
+
+function programList(row: Record<string, unknown>): string[] {
+  const raw = row.programs ?? row.program_names ?? row.cip_programs;
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item) => (typeof item === "string" ? item.trim() : "")).filter(Boolean);
+}
+
+async function fetchCatalog(url: URL, signal: AbortSignal | undefined, headers: Record<string, string>): Promise<Response> {
+  let last: Response | null = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const response = await fetch(url, { signal, headers });
+    if (response.ok) return response;
+    const retry = response.status === 429 || response.status >= 500;
+    if (!retry || attempt === 3) return response;
+    last = response;
+    const header = Number(response.headers.get("Retry-After"));
+    const base = Number.isFinite(header) && header >= 0 ? header * 1000 : 400 * 2 ** attempt;
+    const jitter = Math.random() * base * 0.25;
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(resolve, base + jitter);
+      signal?.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(timer);
+          reject(new Error("aborted"));
+        },
+        { once: true },
+      );
+    });
+  }
+  return last ?? new Response(null, { status: 599 });
+}
+
+export async function siteIcon(domain: string, signal: AbortSignal): Promise<string | null> {
+  const pageURL = `https://${domain}`;
+  let response: Response;
+  try {
+    response = await fetch(pageURL, {
+      signal,
+      headers: { Accept: "text/html" },
+    });
+  } catch {
+    return null;
+  }
+  if (!response.ok) return null;
+  const html = (await response.text()).slice(0, 500_000);
+  const href = firstIcon(html);
+  if (!href) return null;
+  return resolveIcon(href, response.url || pageURL);
+}
+
+function firstIcon(html: string): string | null {
+  const patterns = [
+    /<link[^>]+rel=["'][^"']*apple-touch-icon[^"']*["'][^>]+href=["']([^"']+)["']/i,
+    /<link[^>]+href=["']([^"']+)["'][^>]+rel=["'][^"']*apple-touch-icon[^"']*["']/i,
+    /<link[^>]+rel=["'](?:shortcut icon|icon)["'][^>]+href=["']([^"']+)["']/i,
+    /<link[^>]+href=["']([^"']+)["'][^>]+rel=["'](?:shortcut icon|icon)["']/i,
+  ];
+  for (const pattern of patterns) {
+    const match = html.match(pattern);
+    const href = match?.[1]?.trim();
+    if (href) return href;
+  }
+  return null;
+}
+
+function resolveIcon(raw: string, base: string): string | null {
+  if (raw.startsWith("//")) return `https:${raw}`;
+  try {
+    const url = new URL(raw, base);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
