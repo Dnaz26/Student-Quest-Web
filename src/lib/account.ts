@@ -85,6 +85,12 @@ function dreamSchoolRecords(target: Record<string, unknown>, onboardingDream: st
   return records;
 }
 
+async function readSubscription(): Promise<{ active?: boolean; plan?: string } | null> {
+  // Tolerates the table not existing yet (migration not run).
+  const { data, error } = await getSupabase().from("subscriptions").select("active, plan").maybeSingle();
+  return error ? null : (data as { active?: boolean; plan?: string } | null);
+}
+
 export async function loadAccount(): Promise<AccountView> {
   const { data, error } = await getSupabase()
     .from("studentquest_tab_snapshots")
@@ -96,6 +102,10 @@ export async function loadAccount(): Promise<AccountView> {
   const onboarding = payloadOf(rows.find((row) => row.snapshot_key === "onboarding")?.payload);
   const home = payloadOf(rows.find((row) => row.snapshot_key === "home")?.payload);
   const target = payloadOf(rows.find((row) => row.snapshot_key === "target")?.payload);
+  // Written only by the Stripe webhook (service role); the browser cannot set it.
+  const billing = await readSubscription();
+  const stripeActive = billing?.active === true;
+  const stripeCycle = text(billing?.plan);
   const records = dreamSchoolRecords(target, text(onboarding.dream_school));
   const selected = text(target.selected_school_id);
   const ends = timeValue(home.premium_access_ends_at);
@@ -130,11 +140,11 @@ export async function loadAccount(): Promise<AccountView> {
     sat: text(home.sat_total_score),
     act: text(home.act_composite_score),
     photo: photoUrl(home.avatar_base64),
-    pro: !ended && (text(home.account_plan).toLowerCase() === "pro" || promoWolves),
+    pro: stripeActive || (!ended && (text(home.account_plan).toLowerCase() === "pro" || promoWolves)),
     promoWolves: !ended && promoWolves,
     renewalCancelled: !ended && renewalCancelled,
     downgradeAt: ended ? null : ends,
-    billingCycle: cycle === "monthly" || cycle === "yearly" ? cycle : null,
+    billingCycle: [stripeCycle, cycle].find((value): value is BillingCycle => value === "daily" || value === "monthly" || value === "yearly") ?? null,
     memberSince: timeValue(home.premium_member_since),
     language: isLocale(language) ? language : null,
   };
@@ -189,9 +199,9 @@ export function framesForAccount(account: AccountView): Frame[] {
   return account.finished ? [{ step: "app" }] : [{ step: "welcome" }, { step: "discovery" }];
 }
 
-export async function openApprovedSession(tokenHash: string): Promise<AccountView> {
-  const { error } = await getSupabase().auth.verifyOtp({ token_hash: tokenHash, type: "email" });
-  if (error) throw new Error("verify");
+export async function signInWithEmail(email: string, password: string): Promise<AccountView> {
+  const { error } = await getSupabase().auth.signInWithPassword({ email, password });
+  if (error) throw new Error(error.message);
   return loadAccount();
 }
 

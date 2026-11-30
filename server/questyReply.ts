@@ -4,7 +4,26 @@ export type QuestyApiReply = {
   text: string;
   prompt?: { category: string; question: string; options: string[]; questions: { question: string; options: string[] }[] };
   tool?: { id: string; inputs: string[] };
+  metrics?: Record<string, string>;
 };
+
+const METRIC_FIELDS: Record<string, (value: number) => boolean> = {
+  sat: (v) => v >= 400 && v <= 1600,
+  act: (v) => v >= 1 && v <= 36,
+  gpaUnweighted: (v) => v >= 0 && v <= 4.0,
+  gpaWeighted: (v) => v >= 0 && v <= 6,
+  classRank: (v) => v >= 1 && v <= 2000,
+};
+
+function readMetrics(value: unknown): Record<string, string> | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const out: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    const number = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.replace(/[^\d.]/g, "")) : NaN;
+    if (METRIC_FIELDS[key] && Number.isFinite(number) && METRIC_FIELDS[key](number)) out[key] = String(number);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 const TOOLS = ["sat", "compare", "aid", "essays", "schedule", "plan", "major", "odds", "foryou"];
 
@@ -34,7 +53,8 @@ export function parseQuestyReply(content: string): QuestyApiReply | null {
     if (plain.length >= 12 && !plain.startsWith("{") && !plain.startsWith("[")) return { text: plain };
     return null;
   }
-  const base = tool ? { text, tool } : { text };
+  const metrics = readMetrics(record.metrics);
+  const base = { text, ...(tool ? { tool } : {}), ...(metrics ? { metrics } : {}) };
   if (!category || !questions.length || record.prompt === null) return base;
   return { ...base, prompt: { category, question: questions[0].question, options: questions[0].options, questions } };
 }
@@ -70,7 +90,7 @@ export async function completeQuesty(
 ): Promise<QuestyApiReply> {
   const text = typeof body.text === "string" ? body.text.trim() : "";
   if (!text) throw new Error("empty");
-  const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
+  const history = Array.isArray(body.history) ? body.history.slice(-16) : [];
   const messages = [
     { role: "system", content: QUESTY_SYSTEM_PROMPT },
     { role: "system", content: `Student profile JSON:\n${JSON.stringify(body.profile ?? {})}` },
@@ -80,18 +100,25 @@ export async function completeQuesty(
   ];
   if (messages[messages.length - 1]?.content !== text) messages.push({ role: "user", content: text });
   const tryOpenAI = Boolean(keys.openai) && Date.now() > openaiPausedUntil;
-  const openai = tryOpenAI && keys.openai ? providerReply("openai", keys.openai, messages) : null;
-  const deepseek = keys.deepseek ? providerReply("deepseek", keys.deepseek, messages) : null;
-  if (openai) {
+  // OpenAI first; DeepSeek only as a fallback. Calling both at once left the
+  // unused request's failure unhandled, which crashed the dev server.
+  let lastError: unknown = new Error("unconfigured");
+  if (tryOpenAI && keys.openai) {
     try {
-      return await openai;
+      return await providerReply("openai", keys.openai, messages);
     } catch (error) {
+      lastError = error;
       if (error instanceof Error && error.message.includes("429")) openaiPausedUntil = Date.now() + 10 * 60 * 1000;
-      if (!deepseek) throw error;
     }
   }
-  if (!deepseek) throw new Error("unconfigured");
-  return deepseek;
+  if (keys.deepseek) {
+    try {
+      return await providerReply("deepseek", keys.deepseek, messages);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 let openaiPausedUntil = 0;

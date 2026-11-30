@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
 import { Calendar, ChevronLeft, ChevronRight, MapPin, Search } from "lucide-react";
-import { FemaleMark, InstagramIcon, MaleMark, NumberBadge, TikTokIcon, YouTubeIcon } from "@/components/icons";
+import { InstagramIcon, NumberBadge, TikTokIcon, YouTubeIcon } from "@/components/icons";
 import { ActionButton, Chip, Screen, SearchField, Toggle } from "@/components/ui";
 import {
   ASSETS,
   DISCOVERY,
   GRADES,
-  HIGH_SCHOOLS,
   INCOME,
   RACES,
   SCHOOL_TYPES,
@@ -57,8 +56,8 @@ export function DiscoveryScreen() {
 export function GenderScreen() {
   const { t, profile, update, push, progress } = useOnboarding();
   const options = [
-    { id: "male" as const, label: "Male", art: <MaleMark /> },
-    { id: "female" as const, label: "Female", art: <FemaleMark /> },
+    { id: "male" as const, label: "Male", hue: "male" },
+    { id: "female" as const, label: "Female", hue: "female" },
   ];
   return (
     <Screen
@@ -71,25 +70,59 @@ export function GenderScreen() {
         </ActionButton>
       }
     >
-      <div className="mt-2 flex items-start justify-center gap-8">
-        {options.map((option) => {
+      <div className="grid grid-cols-2 gap-4 sm:gap-5">
+        {options.map((option, index) => {
           const selected = profile.gender === option.id;
           return (
-            <button key={option.id} type="button" onClick={() => update({ gender: option.id })} className="flex flex-col items-center gap-3">
-              <span
-                className={cn(
-                  "block h-[132px] w-[132px] overflow-hidden rounded-full",
-                  selected && "shadow-[0_0_0_3px_#2745C7,0_0_0_7px_rgba(39,69,199,0.35)]",
-                )}
-              >
-                {option.art}
+            <button
+              key={option.id}
+              type="button"
+              data-option
+              aria-pressed={selected}
+              onClick={() => update({ gender: option.id })}
+              className={cn("gender-card tilt", `gender-${option.hue}`, selected && "gender-on")}
+            >
+              <span className="gender-orb">
+                <GenderGlyph kind={option.id} />
               </span>
-              <span className="text-[18px] font-extrabold">{t(option.label)}</span>
+              <span className="relative mt-5 text-[22px] font-semibold tracking-[-0.02em]" style={{ fontFamily: "var(--display)" }}>
+                {t(option.label)}
+              </span>
+              <span className="relative mt-1 text-[12px] text-[var(--ink-3)]">Press {index + 1}</span>
+              <span className="gender-check" aria-hidden="true">✓</span>
             </button>
           );
         })}
       </div>
     </Screen>
+  );
+}
+
+/** Crisp, glowing ♂ / ♀ marks drawn as gradient strokes. */
+function GenderGlyph({ kind }: { kind: "male" | "female" }) {
+  const id = `g-${kind}`;
+  const from = kind === "male" ? "#bfe3ff" : "#ffd1ec";
+  const to = kind === "male" ? "#3b82f6" : "#c084fc";
+  return (
+    <svg viewBox="0 0 100 100" className="relative h-[62%] w-[62%] drop-shadow-[0_6px_18px_rgba(0,0,0,.45)]" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={from} />
+          <stop offset="100%" stopColor={to} />
+        </linearGradient>
+      </defs>
+      {kind === "male" ? (
+        <g fill="none" stroke={`url(#${id})`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="42" cy="58" r="22" />
+          <path d="M58 42 L80 20 M62 20 H80 V38" />
+        </g>
+      ) : (
+        <g fill="none" stroke={`url(#${id})`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="50" cy="38" r="22" />
+          <path d="M50 60 V88 M38 76 H62" />
+        </g>
+      )}
+    </svg>
   );
 }
 
@@ -181,12 +214,10 @@ export function DemographicsScreen() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [stateOpen, setStateOpen] = useState(false);
   const [stateQuery, setStateQuery] = useState("");
-  const schools = HIGH_SCHOOLS.filter((school) => school.toLowerCase().includes(profile.school.trim().toLowerCase())).slice(0, 6);
   const states = STATES.filter((state) => state.toLowerCase().includes(stateQuery.trim().toLowerCase()));
   const ready =
     validDob(profile.dob) &&
-    Boolean(profile.schoolType && profile.state && profile.income && profile.assets && profile.race) &&
-    profile.school.trim().length >= 2;
+    Boolean(profile.schoolType && profile.state && profile.income && profile.assets && profile.race);
 
   return (
     <Screen
@@ -270,29 +301,6 @@ export function DemographicsScreen() {
               {profile.state ?? t("Select state")}
             </span>
           </button>
-        </div>
-        <div>
-          <label className="sq-label" htmlFor="school">
-            {t("SCHOOL LOCATION")}
-          </label>
-          <label className="field">
-            <Search size={18} className="shrink-0 text-[#b7bdd2]" />
-            <input
-              id="school"
-              placeholder={t("Enter high school")}
-              value={profile.school}
-              onChange={(event) => update({ school: event.target.value })}
-            />
-          </label>
-          {profile.school.trim().length > 0 && schools.length > 0 ? (
-            <div className="menu mt-2">
-              {schools.map((school) => (
-                <button key={school} type="button" onClick={() => update({ school })}>
-                  {school}
-                </button>
-              ))}
-            </div>
-          ) : null}
         </div>
         <div>
           <p className="sq-label">{t("FAMILY INCOME")}</p>

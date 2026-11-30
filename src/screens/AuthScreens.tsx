@@ -1,73 +1,47 @@
 import { useEffect, useRef, useState } from "react";
-import QRCode from "qrcode";
-import { Eye, EyeOff, Globe } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { ActionButton, Questy, Screen } from "@/components/ui";
-import { framesForAccount, openApprovedSession, profileFromAccount, type AccountView } from "@/lib/account";
-import { claimLoginTicket, createLoginTicket, waitForPoll, type LoginTicket } from "@/lib/phoneLogin";
+import { LaunchOffer } from "@/components/LaunchOffer";
+import { framesForAccount, signInWithEmail, profileFromAccount } from "@/lib/account";
 import { COUNTRIES } from "@/onboarding/data";
 import { useOnboarding } from "@/onboarding/store";
 import { cn, digits, formatPhone } from "@/lib/utils";
 
 export function WelcomeScreen() {
-  const { t, locale, setLocale, push } = useOnboarding();
-  const [langOpen, setLangOpen] = useState(false);
+  const { t, push, locale, setLocale } = useOnboarding();
+  // The language picker is gone, so nobody should be stuck in a saved non-English locale.
+  useEffect(() => {
+    if (locale !== "en") setLocale("en");
+  }, [locale, setLocale]);
 
   return (
     <div className="app-bg relative flex min-h-dvh flex-col">
-      <button
-        type="button"
-        aria-label={t("Choose language")}
-        aria-expanded={langOpen}
-        onClick={() => setLangOpen((open) => !open)}
-        className="absolute right-4 top-[max(14px,env(safe-area-inset-top))] z-20 grid h-10 w-10 place-items-center rounded-full border border-[#3a4168] text-white"
-      >
-        <Globe size={20} strokeWidth={1.75} />
-      </button>
-      {langOpen ? (
-        <div className="menu absolute right-4 top-[max(60px,calc(env(safe-area-inset-top)+46px))] z-20 w-40">
-          {(
-            [
-              ["en", "English"],
-              ["es", "Español"],
-            ] as const
-          ).map(([code, label]) => (
-            <button
-              key={code}
-              type="button"
-              onClick={() => {
-                setLocale(code);
-                setLangOpen(false);
-              }}
-            >
-              <span className={cn("flex-1", locale === code && "text-[#8eabff]")}>{label}</span>
-              {locale === code ? <span>✓</span> : null}
-            </button>
-          ))}
+      <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col items-center justify-center px-5 py-16">
+        <div className="relative">
+          <span className="pointer-events-none absolute inset-[-30%] rounded-full bg-[radial-gradient(circle,rgba(47,107,255,.45),transparent_65%)] blur-xl" />
+          <Questy size={150} />
         </div>
-      ) : null}
-      <div className="mx-auto grid w-full max-w-[1180px] flex-1 items-center gap-12 px-6 py-16 sm:grid-cols-2 sm:px-10">
-        <div className="flex flex-col items-center">
-          <div className="relative">
-            <div className="absolute top-10 left-1/2 h-36 w-36 -translate-x-1/2 rounded-full bg-[#4a3498]/50 blur-3xl" />
-            <Questy size={240} />
-          </div>
-          <h1 className="mt-2 text-center text-[44px] font-black tracking-[-0.03em] text-white">StudentQuest</h1>
+        <p className="mt-7 text-[11px] font-semibold uppercase tracking-[0.28em] text-[var(--accent-c)]">College, planned</p>
+        <h1 className="mt-3 bg-[linear-gradient(180deg,#ffffff_20%,#9db8ff_120%)] bg-clip-text text-center text-[60px] leading-[0.95] text-transparent sm:text-[68px]">
+          StudentQuest
+        </h1>
+        <p className="mt-4 max-w-[340px] text-center text-[16px] leading-relaxed text-[var(--ink-2)]">
+          Dream schools, scores, and Questy in one place.
+        </p>
+        <div className="mt-8 w-full">
+          <LaunchOffer />
         </div>
-        <div className="mx-auto w-full max-w-[480px]">
-        <div className="flex flex-col gap-4">
+        <div className="mt-5 flex w-full flex-col gap-3">
           <ActionButton onClick={() => push({ step: "signup" })}>{t("Get Started")}</ActionButton>
           <ActionButton variant="white" onClick={() => push({ step: "login" })}>
             {t("Log In")}
           </ActionButton>
         </div>
-        <button
-          type="button"
-          onClick={() => push({ step: "app" })}
-          className="mt-6 w-full text-center text-[15px] font-bold text-[#8e93a6]"
-        >
-          {t("skip")}
-        </button>
-        </div>
+        <nav className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] text-[var(--ink-3)]" aria-label="Public pages">
+          <a href="/support" className="underline">Support</a>
+          <a href="/privacy" className="underline">Privacy</a>
+          <a href="/terms" className="underline">Terms</a>
+        </nav>
       </div>
     </div>
   );
@@ -92,9 +66,16 @@ export function SignupScreen() {
       progress={progress ?? 0.18}
       bubble={t("Let's create your profile!")}
       footer={
-        <ActionButton enabled={ready} onClick={() => push({ step: "discovery" })}>
-          {t("Continue")}
-        </ActionButton>
+        <div className="flex flex-col gap-4">
+          <nav className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-[14px] font-extrabold" aria-label="Public pages">
+            <a href="/support" className="text-[#b7c6ff] underline">Support</a>
+            <a href="/privacy" className="text-[#b7c6ff] underline">Privacy Policy</a>
+            <a href="/terms" className="text-[#b7c6ff] underline">Terms of Service</a>
+          </nav>
+          <ActionButton enabled={ready} onClick={() => push({ step: "discovery" })}>
+            {t("Continue")}
+          </ActionButton>
+        </div>
       }
     >
       <form
@@ -202,125 +183,60 @@ export function SignupScreen() {
 }
 
 export function LoginScreen() {
-  const { t, update, go } = useOnboarding();
-  const [attempt, setAttempt] = useState(0);
-  const [phase, setPhase] = useState<"loading" | "waiting" | "opening" | "error">("loading");
-  const [qrUrl, setQrUrl] = useState("");
-  const [expired, setExpired] = useState(false);
-  const ticketRef = useRef<LoginTicket | null>(null);
-  const finishRef = useRef<(account: AccountView) => void>(() => {});
+  const { t, update, go, push } = useOnboarding();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const ready = email.includes("@") && email.includes(".") && password.length >= 6;
 
-  finishRef.current = (account) => {
-    update(profileFromAccount(account));
-    go(framesForAccount(account));
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let alive = true;
-    ticketRef.current = null;
-
-    async function showTicket(becauseExpired: boolean) {
-      if (!alive) return;
-      setPhase("loading");
-      if (becauseExpired) setExpired(true);
-      let ticket: LoginTicket;
-      let url: string;
-      try {
-        ticket = await createLoginTicket(controller.signal);
-        url = await QRCode.toDataURL(ticket.qrPayload, {
-          margin: 1,
-          width: 320,
-          errorCorrectionLevel: "M",
-          color: { dark: "#070a16", light: "#ffffff" },
-        });
-      } catch (error) {
-        if (!alive || (error instanceof DOMException && error.name === "AbortError")) return;
-        ticketRef.current = null;
-        setQrUrl("");
-        setPhase("error");
-        return;
-      }
-      if (!alive) return;
-      ticketRef.current = ticket;
-      setQrUrl(url);
-      setExpired(becauseExpired);
-      setPhase("waiting");
-
-      while (alive) {
-        try {
-          await waitForPoll(1000, controller.signal);
-        } catch {
-          return;
-        }
-        const current = ticketRef.current;
-        if (!alive || !current) return;
-        if (Date.now() >= current.expiresAt) {
-          ticketRef.current = null;
-          await showTicket(true);
-          return;
-        }
-        try {
-          const claim = await claimLoginTicket(current, controller.signal);
-          if (!alive) return;
-          if (claim.status === "pending") continue;
-          if (claim.status === "expired") {
-            ticketRef.current = null;
-            await showTicket(true);
-            return;
-          }
-          ticketRef.current = null;
-          setPhase("opening");
-          const account = await openApprovedSession(claim.tokenHash);
-          if (!alive) return;
-          finishRef.current(account);
-          return;
-        } catch (error) {
-          if (!alive || (error instanceof DOMException && error.name === "AbortError")) return;
-          ticketRef.current = null;
-          setPhase("error");
-          return;
-        }
-      }
+  async function submit() {
+    if (!ready || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const account = await signInWithEmail(email.trim(), password);
+      update(profileFromAccount(account));
+      go(framesForAccount(account));
+    } catch {
+      setError(t("That email and password don't match an account."));
+      setBusy(false);
     }
-
-    void showTicket(false);
-    return () => {
-      alive = false;
-      ticketRef.current = null;
-      controller.abort();
-    };
-  }, [attempt]);
+  }
 
   return (
-    <Screen header="back" bubble={t("Log in with your iPhone")} rocket="md">
-      <div className="mx-auto flex w-full max-w-[420px] flex-col items-center">
-        {expired ? (
-          <p className="mb-4 text-center text-[16px] font-extrabold text-[#ffb4c0]">{t("The last code expired.")}</p>
-        ) : null}
-        <p className="text-center text-[18px] font-extrabold leading-snug text-white">
-          {t("Open the iPhone camera, scan the code, then tap Approve in the StudentQuest app.")}
-        </p>
-        <div className="mt-6 grid w-[min(100%,300px)] place-items-center rounded-[28px] bg-white p-4">
-          {qrUrl ? (
-            <img src={qrUrl} alt={t("Login code")} width={272} height={272} className="h-auto w-full" />
-          ) : (
-            <div className="grid aspect-square w-full place-items-center text-center text-[15px] font-extrabold text-[#5c657f]">
-              {phase === "error" ? t("No code") : t("Preparing your code")}
-            </div>
-          )}
+    <Screen header="back" bubble={t("Welcome back. Log in to pick up where you left off.")} rocket="md">
+      <form
+        className="mx-auto flex w-full max-w-[420px] flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <label className="sq-label" htmlFor="login-email">{t("Email")}</label>
+        <div className="field h-[56px]">
+          <input id="login-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@school.edu" />
         </div>
-        <p className="mt-4 text-center text-[14px] font-bold text-[#b7bdd2]">{t("This code lasts 3 minutes.")}</p>
-        {phase === "opening" ? (
-          <p className="mt-4 text-center text-[16px] font-extrabold text-white">{t("Opening your account")}</p>
-        ) : null}
-        {phase === "error" ? (
-          <div className="mt-6 w-full">
-            <p className="mb-4 text-center text-[16px] font-extrabold text-white">{t("The login could not start.")}</p>
-            <ActionButton onClick={() => setAttempt((current) => current + 1)}>{t("Try again")}</ActionButton>
-          </div>
-        ) : null}
-      </div>
+        <label className="sq-label" htmlFor="login-password">{t("Password")}</label>
+        <div className="field h-[56px]">
+          <input
+            id="login-password"
+            type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          <button type="button" aria-label={showPassword ? t("Hide password") : t("Show password")} onClick={() => setShowPassword((on) => !on)} className="text-[var(--ink-3)]">
+            {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+          </button>
+        </div>
+        {error ? <p className="text-center text-[14px] text-[#ffb4c0]">{error}</p> : null}
+        <ActionButton type="submit" enabled={ready && !busy}>{busy ? t("Logging in…") : t("Log In")}</ActionButton>
+        <button type="button" onClick={() => push({ step: "forgot" })} className="text-center text-[13px] text-[var(--ink-3)] underline">
+          {t("Forgot password?")}
+        </button>
+      </form>
     </Screen>
   );
 }

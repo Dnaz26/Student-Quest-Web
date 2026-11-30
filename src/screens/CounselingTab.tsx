@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Bell, Image as ImageIcon, MessageCircle, RefreshCw, Send, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Bell, Check, MessageCircle, Plus, X } from "lucide-react";
 import { ToolGlyph } from "@/components/ToolGlyph";
 import { ActionButton, Questy } from "@/components/ui";
 import { saveHomeProfile } from "@/lib/account";
+import { openPaywall, useIsPremium } from "@/components/Paywall";
+import { commitMetrics, describeMetrics } from "@/lib/metricCommit";
 import {
   STARTER_PROMPTS,
   TOOLS,
@@ -75,6 +76,7 @@ function readTools(): Record<string, unknown> {
 
 export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" | "update") => void }) {
   const { profile, update } = useOnboarding();
+  const premium = useIsPremium();
   const chat = useChatMemory();
   const profileRef = useRef(profile);
   profileRef.current = profile;
@@ -189,7 +191,7 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
       setOpenTool(named);
       return;
     }
-    const facts = factsFromStatement(next);
+    const facts = premium ? factsFromStatement(next) : null;
     if (facts) {
       const patch = {
         ...(facts.sat ? { sat: facts.sat } : {}),
@@ -197,8 +199,9 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
         ...(facts.act ? { act: facts.act } : {}),
       };
       if (Object.keys(patch).length) {
-        update(patch);
-        void saveHomeProfile({ ...profileRef.current, ...patch });
+        const full = commitMetrics(profileRef.current, patch);
+        profileRef.current = { ...profileRef.current, ...full };
+        update(full);
       }
     }
     const user: ChatMessage = { id: crypto.randomUUID(), role: "user", text: next };
@@ -228,7 +231,20 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
         setToolNote("");
         setOpenTool(modelTool.tool);
       }
-      const turn = remote ? { text: remote.text, prompt, patch: local.patch } : { ...local, prompt };
+      let turn = remote ? { text: remote.text, prompt, patch: local.patch } : { ...local, prompt };
+      let metricNote: string | undefined;
+      if (remote?.metrics) {
+        const summary = describeMetrics(remote.metrics);
+        if (premium) {
+          const full = commitMetrics(profileRef.current, remote.metrics);
+          profileRef.current = { ...profileRef.current, ...full };
+          update(full);
+          metricNote = `Updated ${summary} · OVR now ${full.savedScores?.overall ?? "—"}`;
+        } else {
+          turn = { ...turn, text: `${turn.text}\n\nI can log ${summary} to your Metrics once you're on Premium.` };
+          openPaywall("Let Questy update your metrics.");
+        }
+      }
       if (local.patch) {
         const stored = { ...profileRef.current, ...local.patch };
         profileRef.current = stored;
@@ -236,7 +252,7 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
         void saveHomeProfile(stored);
       }
       publish(
-        archive([...current, { id: crypto.randomUUID(), role: "questy", text: turn.text, prompt: turn.prompt }], snapshot()),
+        archive([...current, { id: crypto.randomUUID(), role: "questy", text: turn.text, prompt: turn.prompt, ...(metricNote ? { note: metricNote } : {}) }], snapshot()),
         profileRef.current,
       );
     });
@@ -283,162 +299,159 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
     return item.title.toLowerCase().includes(needle) || item.preview.toLowerCase().includes(needle);
   });
 
+  const empty = chat.messages.length === 0 && !thinking;
+
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-8.5rem)] max-w-[760px] flex-col">
-      <header className="relative mb-4 flex items-center justify-between">
-        <button type="button" aria-label="Notifications" onClick={() => { markInboxRead(); setUnread(0); setNotes(readInbox()); setNotesOpen(true); }} className="relative grid h-10 w-10 place-items-center">
-          <Bell size={22} />
-          {unread > 0 ? <span className="absolute right-0 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-[#2745c7] px-1 text-[10px] font-black">{unread}</span> : null}
+    <div className="mx-auto flex min-h-[calc(100dvh-8.5rem)] max-w-[780px] flex-col">
+      <header className="mb-5 flex items-center gap-3">
+        <span className="agent-orb relative grid h-11 w-11 shrink-0 place-items-center rounded-full">
+          <Questy size={30} bounce={false} />
+        </span>
+        <div className="min-w-0 flex-1 leading-tight">
+          <h1 className="text-[20px] tracking-[-0.02em]">Questy</h1>
+          <p className="flex items-center gap-1.5 text-[12px] text-[var(--ink-3)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-c)] shadow-[0_0_8px_var(--accent-c)]" />
+            Counselor agent · knows your file
+          </p>
+        </div>
+        <button type="button" aria-label="Notifications" onClick={() => { markInboxRead(); setUnread(0); setNotes(readInbox()); setNotesOpen(true); }} className="icon-btn relative">
+          <Bell size={17} />
+          {unread > 0 ? <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--accent-a)] px-1 text-[10px] font-semibold">{unread}</span> : null}
         </button>
-        <h1 className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-[34px] font-black">Questy</h1>
-        <button type="button" aria-label="Chats" onClick={() => { setChatQuery(""); setChatsOpen(true); }} className="grid h-10 w-10 place-items-center rounded-full bg-[rgb(14,22,52)]">
-          <MessageCircle size={18} />
+        <button type="button" aria-label="Chats" onClick={() => { setChatQuery(""); setChatsOpen(true); }} className="icon-btn">
+          <MessageCircle size={17} />
+        </button>
+        <button type="button" aria-label="New chat" onClick={startNewChat} className="icon-btn">
+          <Plus size={17} />
         </button>
       </header>
 
       <div ref={threadRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {chat.messages.length === 0 && !thinking ? (
-          <div className="grid flex-1 place-items-center">
-            <button type="button" aria-label="Ask Questy" onClick={() => setAskOpen(true)} className="grid h-64 w-64 place-items-center rounded-full bg-[rgb(14,22,52)]">
-              <Questy size={180} />
-            </button>
+        {empty ? (
+          <div className="flex flex-1 flex-col justify-center py-6">
+            <h2 className="text-[34px] leading-[1.05] tracking-[-0.035em] sm:text-[40px]">
+              What are we working on,
+              <br />
+              <span className="text-[var(--ink-3)]">{profile.name?.split(" ")[0] || "today"}?</span>
+            </h2>
+            <p className="mt-3 max-w-[460px] text-[14.5px] text-[var(--ink-2)]">
+              Odds, school lists, essays, aid, test plans. Tell me a new score and I&apos;ll update your metrics.
+            </p>
+            <div className="mt-7 grid gap-2.5 sm:grid-cols-2">
+              {STARTER_PROMPTS.slice(0, 4).map((prompt, index) => (
+                <button key={prompt} type="button" onClick={() => send(prompt)} className="starter group">
+                  <span className="kbd">{index + 1}</span>
+                  <span className="flex-1 text-left">{prompt}</span>
+                  <ArrowUpRight size={15} className="text-[var(--ink-3)] transition group-hover:text-[var(--ink)]" />
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
-          <div className="flex flex-col gap-3 py-2">
+          <div className="flex flex-col gap-6 py-2">
             {chat.messages.map((message) =>
               message.role === "user" ? (
-                <p key={message.id} className="ml-auto max-w-[85%] rounded-[18px] bg-[#2745c7] px-4 py-3 text-[15px] font-bold text-white">
+                <p key={message.id} className="chat-user ml-auto max-w-[78%] whitespace-pre-line">
                   {message.text}
                 </p>
               ) : (
-                <div key={message.id} className="flex items-end gap-2">
-                  <Questy size={32} bounce={false} />
-                  <div className="max-w-[85%] rounded-[18px] bg-[rgb(46,50,66)] px-4 py-3 text-white">
-                    {message.prompt ? <p className="mb-1 text-[11px] font-black tracking-[0.14em] text-[#8ea0ff]">{message.prompt.category.toUpperCase()}</p> : null}
-                    <p className="font-serif text-[15px]" style={{ letterSpacing: "0.15px" }}>{message.text}</p>
+                <div key={message.id} className="log-in flex items-start gap-3">
+                  <span className="agent-orb relative mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full">
+                    <Questy size={20} bounce={false} />
+                  </span>
+                  <div className="min-w-0 flex-1 text-[var(--ink)]">
+                    {message.prompt ? <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-c)]">{message.prompt.category}</p> : null}
+                    <div className="chat-body">{message.text.split("\n").map((line, index) => (line.trim().startsWith("•") ? <p key={index} className="chat-bullet">{line.replace(/^\s*•\s*/, "")}</p> : line.trim() ? <p key={index}>{line}</p> : null))}</div>
+                    {message.note ? (
+                      <p className="action-receipt mt-3">
+                        <Check size={13} /> {message.note}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               ),
             )}
             {thinking ? (
-              <div className="flex items-end gap-2">
-                <Questy size={32} bounce={false} />
-                <p className="rounded-[18px] bg-[rgb(46,50,66)] px-4 py-3 font-serif text-[15px] text-white" style={{ letterSpacing: "0.15px" }}>
-                  Questy is thinking…
-                </p>
+              <div className="flex items-start gap-3">
+                <span className="agent-orb relative mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full">
+                  <Questy size={20} bounce={false} />
+                </span>
+                <div className="flex flex-col gap-1.5 pt-1 text-[13px] text-[var(--ink-3)]">
+                  <span className="shimmer-text">Reading your file · checking schools · drafting advice</span>
+                  <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>
+                </div>
               </div>
             ) : null}
           </div>
         )}
       </div>
 
-      {askOpen ? (
-        <section className="mb-3 max-h-72 overflow-y-auto rounded-[22px] border border-[#243056] bg-[rgb(14,22,52)] p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[22px] font-black">Ask Questy</h2>
-            <button type="button" aria-label="Close" onClick={() => setAskOpen(false)}><X size={18} /></button>
-          </div>
-          <div className="flex flex-col gap-2">
-            {STARTER_PROMPTS.map((prompt) => (
-              <button key={prompt} type="button" onClick={() => send(prompt)} className="rounded-[16px] bg-white/10 px-3 py-3 text-left text-[14px] font-bold">
-                {prompt}
-              </button>
-            ))}
-            {TOOLS.map((tool) => (
-              <button key={tool.id} type="button" onClick={() => { setAskOpen(false); setSeed(null); setOpenTool(tool.id); }} className="rounded-[16px] bg-white/10 px-3 py-3 text-left text-[14px] font-bold">
-                {tool.label}
-              </button>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
       {livePrompt ? <QuestionCard key={promptQuestions(livePrompt).map((item) => item.question).join("|")} prompt={livePrompt} onSubmit={send} /> : null}
-
-      <div className="mb-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-        {TOOLS.map((tool) => (
-          <button
-            key={tool.id}
-            type="button"
-            onClick={() => {
-              setSeed(null);
-              setOpenTool(tool.id);
-            }}
-            className={cn(
-              "flex h-[108px] w-[calc((100%-16px)/3)] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[22px] border border-[#2a3568] bg-[rgb(16,22,48)] px-2",
-              flash === tool.id && "border-transparent bg-[#34d399] text-[#041018]",
-            )}
-          >
-            <ToolGlyph id={tool.id} />
-            <span className="text-[15px] font-black">{tool.label}</span>
-          </button>
-        ))}
-      </div>
 
       {mention != null && mentioned.length ? (
         <div className="mb-2 flex gap-2 overflow-x-auto">
           {mentioned.map((tool) => (
-            <button key={tool.id} type="button" onClick={() => setDraft(insertMention(draft, tool.label))} className="shrink-0 rounded-full bg-[rgb(14,22,52)] px-3 py-2 text-[13px] font-black">
+            <button key={tool.id} type="button" onClick={() => setDraft(insertMention(draft, tool.label))} className="tool-chip">
               {tool.label}
             </button>
           ))}
         </div>
       ) : null}
 
-      <form
-        className="flex items-center gap-2 rounded-full border border-[#2a3568] bg-[rgb(14,22,52)] px-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          send(draft);
-        }}
-      >
-        <button type="button" aria-label="Ask Questy" onClick={() => setAskOpen((open) => !open)} className="grid h-10 w-10 shrink-0 place-items-center text-white/80">
-          <ImageIcon size={18} />
-        </button>
-        <input
-          aria-label="Ask Questy anything…"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="Ask Questy anything…"
-          className="h-14 w-full bg-transparent font-bold outline-none placeholder:text-[#8e93a8]"
-        />
-        <button type="submit" aria-label="Send" disabled={!draft.trim() || thinking} className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", draft.trim() && !thinking ? "bg-[#2745c7]" : "bg-[#202336]")}>
-          <Send size={16} />
-        </button>
-      </form>
-
-      {draft.trim() ? null : (
-        <div className="mt-3 flex items-center gap-2">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.button
-              key={SUGGESTIONS[suggestion].title}
-              type="button"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ type: "spring", stiffness: 439, damping: 33.5 }}
-              onClick={() => send(SUGGESTIONS[suggestion].message)}
-              className="h-11 flex-1 rounded-full border border-[#243056] bg-[rgb(14,22,52)] px-4 text-[14px] font-black"
-            >
-              {SUGGESTIONS[suggestion].title}
-            </motion.button>
-          </AnimatePresence>
-          <button
-            type="button"
-            aria-label="Show another suggestion"
-            onClick={() => setSuggestion((index) => (index + 1) % SUGGESTIONS.length)}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#243056] bg-[rgb(14,22,52)]"
-          >
-            <RefreshCw size={16} />
+      <div className="composer-wrap sticky bottom-24 mt-4 md:bottom-4">
+        <form
+          className="composer flex items-center gap-2 rounded-[22px] px-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            send(draft);
+          }}
+        >
+          <input
+            autoFocus
+            aria-label="Ask Questy anything"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (!draft && empty && /^[1-4]$/.test(event.key)) {
+                event.preventDefault();
+                const prompt = STARTER_PROMPTS[Number(event.key) - 1];
+                if (prompt) send(prompt);
+              }
+            }}
+            placeholder={premium ? "Ask anything college — or tell me a new score…" : "Ask anything about college…"}
+            className="h-14 w-full bg-transparent pl-3 text-[15px] outline-none placeholder:text-[var(--ink-3)]"
+          />
+          <button type="submit" aria-label="Send" disabled={!draft.trim() || thinking} className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-[14px] transition", draft.trim() && !thinking ? "bg-[var(--accent-a)] text-white shadow-[0_8px_24px_-8px_var(--accent-a)]" : "text-[var(--ink-3)]")}>
+            <ArrowUp size={17} />
           </button>
+        </form>
+        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {TOOLS.map((tool) => (
+            <button
+              key={tool.id}
+              type="button"
+              onClick={() => {
+                setSeed(null);
+                setOpenTool(tool.id);
+              }}
+              className={cn("tool-chip", flash === tool.id && "tool-chip-flash")}
+            >
+              {tool.label}
+            </button>
+          ))}
+          {!draft.trim() ? (
+            <button type="button" onClick={() => send(SUGGESTIONS[suggestion].message)} onContextMenu={(event) => { event.preventDefault(); setSuggestion((index) => (index + 1) % SUGGESTIONS.length); }} className="tool-chip ml-auto shrink-0 text-[var(--accent-c)]">
+              {SUGGESTIONS[suggestion].title}
+            </button>
+          ) : null}
         </div>
-      )}
+      </div>
 
       {notesOpen ? (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-black/45 px-5" onClick={() => setNotesOpen(false)}>
-          <div className="max-h-[70vh] w-full max-w-[440px] overflow-y-auto rounded-[24px] bg-[rgb(14,22,52)] p-5" onClick={(event) => event.stopPropagation()}>
+        <div className="sheet-backdrop fixed inset-0 z-40 grid place-items-center px-5" onClick={() => setNotesOpen(false)}>
+          <div className="pay-card max-h-[70vh] w-full max-w-[440px] overflow-y-auto rounded-[26px] p-5" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[22px] font-black">Notifications</h2>
+              <h2 className="text-[22px] font-semibold">Notifications</h2>
               <button type="button" aria-label="Close" onClick={() => setNotesOpen(false)}><X size={18} /></button>
             </div>
             {notes.length === 0 ? <p className="text-[15px] font-semibold text-white/80">Questy has not sent a notification yet.</p> : null}
@@ -452,9 +465,9 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
                     if (note.prompt) setDraft(note.prompt);
                     if (note.tab !== "questy") setTab(note.tab);
                   }}
-                  className="rounded-[16px] bg-white/10 px-3 py-3 text-left"
+                  className="rounded-[16px] bg-white/[0.05] px-3 py-3 text-left hover:bg-white/[0.08]"
                 >
-                  <span className="block font-black">{note.title}</span>
+                  <span className="block font-semibold">{note.title}</span>
                   <span className="mt-1 block text-[14px] font-semibold text-white/80">{note.body}</span>
                   <span className="mt-1 block text-[12px] font-bold text-white/50">{new Date(note.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
                 </button>
@@ -469,20 +482,20 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
           <div className="mx-auto max-w-[760px]">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h2 className="text-[32px] font-black">Chats</h2>
+                <h2 className="text-[32px] font-semibold">Chats</h2>
                 <p className="text-[14px] font-semibold text-white/70">{chat.chats.length === 0 ? "Start with Questy" : `${chat.chats.length} with Questy`}</p>
               </div>
               <button type="button" aria-label="Close" onClick={() => setChatsOpen(false)} className="grid h-10 w-10 place-items-center"><X size={20} /></button>
             </div>
-            <button type="button" onClick={startNewChat} className="w-full rounded-[18px] bg-[rgb(14,22,52)] px-4 py-4 text-left">
-              <span className="block text-[16px] font-black">Start a new chat</span>
+            <button type="button" onClick={startNewChat} className="w-full glass rounded-[18px] px-4 py-4 text-left">
+              <span className="block text-[16px] font-semibold">Start a new chat</span>
             </button>
             <input
               aria-label="Search chats"
               placeholder="Search chats"
               value={chatQuery}
               onChange={(event) => setChatQuery(event.target.value)}
-              className="mt-3 h-12 w-full rounded-[16px] border border-[#243056] bg-transparent px-4 font-bold outline-none"
+              className="mt-3 h-12 w-full rounded-[16px] field-plain border border-white/10 bg-white/[0.03] px-4 outline-none"
             />
             <div className="mt-3 flex flex-col gap-2">
               {visibleChats.map((item) => (
@@ -496,9 +509,9 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
                     setChatsOpen(false);
                     setChatQuery("");
                   }}
-                  className="rounded-[18px] bg-[rgb(14,22,52)] px-4 py-3 text-left"
+                  className="glass rounded-[18px] px-4 py-3 text-left"
                 >
-                  <span className="block font-black">{item.title}</span>
+                  <span className="block font-semibold">{item.title}</span>
                   <span className="mt-1 block truncate text-[13px] font-semibold text-white/60">{item.preview}</span>
                 </button>
               ))}
@@ -508,10 +521,10 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
       ) : null}
 
       {openTool ? (
-        <div className="fixed inset-0 z-40 grid place-items-end bg-black/45 px-4 pb-8 sm:place-items-center" onClick={() => setOpenTool(null)}>
-          <div className="max-h-[78vh] w-full max-w-[560px] overflow-y-auto rounded-[28px] border border-[#243056] bg-[rgb(14,22,52)] p-5" onClick={(event) => event.stopPropagation()}>
+        <div className="sheet-backdrop fixed inset-0 z-40 grid place-items-end px-4 pb-8 sm:place-items-center" onClick={() => setOpenTool(null)}>
+          <div className="pay-card max-h-[78vh] w-full max-w-[560px] overflow-y-auto rounded-[28px] p-5" onClick={(event) => event.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[22px] font-black">{TOOLS.find((tool) => tool.id === openTool)?.label}</h2>
+              <h2 className="text-[22px] font-semibold">{TOOLS.find((tool) => tool.id === openTool)?.label}</h2>
               <button type="button" aria-label="Close" onClick={() => setOpenTool(null)}><X size={18} /></button>
             </div>
             <ToolBody
@@ -547,13 +560,35 @@ function QuestionCard({ prompt, onSubmit }: { prompt: ChatPrompt; onSubmit: (tex
     setPicks(next);
     if (next.every(Boolean)) onSubmit(questions.map((item, itemIndex) => `${item.question} ${next[itemIndex]}`).join("\n"));
   }
+
+  // Type a number to answer: the first unanswered question takes the Nth option.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA)$/.test(target.tagName)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey || !/^[1-9]$/.test(event.key)) return;
+      const open = questions.findIndex((_, index) => !picks[index]);
+      if (open < 0) return;
+      const option = questions[open].options[Number(event.key) - 1];
+      if (!option) return;
+      event.preventDefault();
+      choose(open, option);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picks, questions]);
+
   return (
-    <section className="mb-3 max-h-80 overflow-y-auto rounded-[22px] border border-[#2a3568] bg-[rgb(16,22,48)] p-4 shadow-[0_16px_40px_rgba(0,0,0,0.35)]">
-      <p className="text-[11px] font-black tracking-[0.16em] text-[#8ea0ff]">{prompt.category.toUpperCase()}</p>
+    <section className="glass mb-3 max-h-80 overflow-y-auto rounded-[26px] p-5">
+      <div className="flex items-center justify-between">
+        <p className="text-[11px] font-semibold tracking-[0.18em] text-[var(--ink-3)] uppercase">{prompt.category}</p>
+        <span className="text-[12px] text-[var(--ink-3)]">type 1–{Math.max(...questions.map((item) => item.options.length))} to answer</span>
+      </div>
       <div className="mt-3 flex flex-col gap-4">
         {questions.map((item, index) => (
           <div key={item.question}>
-            <p className="text-[16px] font-black">{item.question}</p>
+            <p className="text-[16px] font-semibold">{item.question}</p>
             <div className="mt-2 flex flex-col gap-2">
               {item.options.map((option) => {
                 const selected = picks[index] === option;

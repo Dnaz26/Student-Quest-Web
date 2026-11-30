@@ -2,7 +2,7 @@ export const LANGUAGE_CODES = ["en", "he", "zh", "hi", "es", "fr", "de", "ru", "
 
 export type Locale = (typeof LANGUAGE_CODES)[number];
 
-export type BillingCycle = "monthly" | "yearly";
+export type BillingCycle = "daily" | "monthly" | "yearly";
 
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && (LANGUAGE_CODES as readonly string[]).includes(value);

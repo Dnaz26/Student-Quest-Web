@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { armReminders } from "@/lib/reminders";
 import { ActivityDetailScreen, ActivitiesScreen, ActivityLinesScreen, FinaleScreen, ImprovementScreen } from "@/screens/ActivityScreens";
 import { ClassesScreen, DreamScreen, MajorScreen, RecommendationsScreen, ScoresScreen } from "@/screens/AcademicScreens";
@@ -7,6 +7,11 @@ import { framesForAccount, loadAccount, profileFromAccount } from "@/lib/account
 import { getSupabase } from "@/lib/supabase";
 import { DemographicsScreen, DiscoveryScreen, GenderScreen, GradeScreen } from "@/screens/ProfileScreens";
 import { OnboardingProvider, useOnboarding } from "@/onboarding/store";
+import { publicPageFromPath, type PublicPage } from "@/lib/publicRoute";
+import { useTilt } from "@/lib/useTilt";
+import { Backdrop } from "@/components/Backdrop";
+import { CheckoutReturn, Paywall } from "@/components/Paywall";
+import { PrivacyPage, SupportPage, TermsPage } from "@/screens/PublicPages";
 import { SiteScreen } from "@/screens/SiteScreens";
 
 function AccountRestore() {
@@ -75,16 +80,36 @@ function Flow() {
 }
 
 export default function App() {
+  const [page, setPage] = useState<PublicPage | null>(() => publicPageFromPath(window.location.pathname));
+
   useEffect(() => {
-    armReminders();
+    const sync = () => setPage(publicPageFromPath(window.location.pathname));
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
   }, []);
 
+  useEffect(() => {
+    if (!page) armReminders();
+  }, [page]);
+
+  useTilt();
+
+  let content = (
+    <OnboardingProvider>
+      <AccountRestore />
+      <Flow />
+      <Paywall />
+      <CheckoutReturn />
+    </OnboardingProvider>
+  );
+  if (page === "privacy") content = <PrivacyPage />;
+  else if (page === "support") content = <SupportPage />;
+  else if (page === "terms") content = <TermsPage />;
+
   return (
-    <div className="min-h-dvh bg-[#070a16]">
-      <OnboardingProvider>
-        <AccountRestore />
-        <Flow />
-      </OnboardingProvider>
+    <div className="app-bg min-h-dvh">
+      <Backdrop />
+      <div className="relative z-[1]">{content}</div>
     </div>
   );
 }

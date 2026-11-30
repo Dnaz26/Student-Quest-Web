@@ -110,29 +110,46 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
 
   return (
     <div>
-      <header className="mb-6 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <button type="button" aria-label="Open Counseling" onClick={() => setTab("questy")} className="rounded-full">
-            <Questy size={52} bounce={false} />
-          </button>
-          <p className="text-[28px] font-black tracking-[-0.03em]">StudentQuest</p>
+      <header className="mb-6 flex items-end justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--accent-c)]">Dashboard</p>
+          <h1 className="mt-2">Hi, {(profile.firstName || fullName).trim().split(" ")[0] || "there"}</h1>
         </div>
-        <button type="button" aria-label="Settings" onClick={() => setSheet("settings")} className="grid h-11 w-11 place-items-center text-white">
-          <Settings size={22} />
+        <button type="button" aria-label="Settings" onClick={() => setSheet("settings")} className="glass grid h-11 w-11 place-items-center rounded-full text-[var(--ink)]">
+          <Settings size={18} strokeWidth={1.75} />
         </button>
       </header>
 
-      <section className="flex flex-col items-center rounded-[32px] border border-[#2a3568] bg-[rgb(14,22,52)] px-6 py-12">
-        <div className="relative">
-          <button type="button" aria-label="Choose profile photo" onClick={() => photoRef.current?.click()} className="relative grid h-64 w-64 place-items-center">
-            <span className="absolute inset-0 rounded-full" style={{ boxShadow: `0 0 0 10px ${tier.color}` }} />
-            <span className="grid h-[14.5rem] w-[14.5rem] place-items-center overflow-hidden rounded-full bg-[#070b18] text-6xl font-black">
-              {profile.photo ? <img src={profile.photo} alt="" className="h-full w-full object-cover" /> : initials(fullName)}
-            </span>
+      <section className="home-hero tilt relative overflow-hidden rounded-[32px] p-6 sm:p-8">
+        <div className="relative flex flex-wrap items-center gap-6">
+          <button type="button" aria-label="Choose profile photo" onClick={() => photoRef.current?.click()} className="avatar-ring grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-full text-3xl text-[var(--ink)]" style={{ fontFamily: "var(--display)" }}>
+            {profile.photo ? <img src={profile.photo} alt="" className="h-full w-full object-cover" /> : initials(fullName)}
           </button>
-          <span className="pointer-events-none absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-[#eef1f8] px-4 py-1.5 text-[15px] font-black tracking-wide text-[#1a1d2b]">
-            {scores.overall} OVR
-          </span>
+          <div className="min-w-0 flex-1">
+            <button type="button" onClick={() => setSheet("edit")} className="block truncate text-[28px] font-semibold leading-none tracking-[-0.03em] text-[var(--ink)]" style={{ fontFamily: "var(--display)" }}>
+              @{profile.username.trim() || "username"}
+            </button>
+            <button type="button" onClick={() => setSheet("rank")} className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ color: tier.color }}>
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: tier.color, boxShadow: `0 0 10px ${tier.color}` }} />
+              {tier.name}
+            </button>
+          </div>
+          <div className="ovr-dial relative grid h-[120px] w-[120px] shrink-0 place-items-center">
+            <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90">
+              <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="8" />
+              <circle cx="60" cy="60" r="52" fill="none" stroke="url(#ovrGrad)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(scores.overall / 100) * 326.7} 326.7`} className="transition-[stroke-dasharray] duration-1000" />
+              <defs>
+                <linearGradient id="ovrGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#8cc8ff" />
+                  <stop offset="100%" stopColor="#1f5bff" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <div className="text-center">
+              <p className="text-[38px] font-bold leading-none tracking-[-0.05em]" style={{ fontFamily: "var(--display)" }}>{scores.overall}</p>
+              <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--ink-3)]">OVR</p>
+            </div>
+          </div>
           <input
             ref={photoRef}
             type="file"
@@ -141,15 +158,13 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
             onChange={(event) => savePhoto(event.target.files?.[0])}
           />
         </div>
-        <button type="button" onClick={() => setSheet("edit")} className="mt-8 text-[28px] font-black">
-          @{profile.username.trim() || "username"}
-        </button>
       </section>
 
-      <div className="mt-6 flex gap-3 overflow-x-auto pb-2">
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {metrics.map((id) => {
           const locked = id === "essay" && !senior;
           const value = metricValue(id, scores);
+          const numeric = typeof value === "number" ? value : Number(value);
           return (
             <button
               key={id}
@@ -158,16 +173,23 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
               onClick={() => {
                 if (!locked) setMetric(id);
               }}
-              className="min-w-[148px] rounded-[22px] border border-[#243056] bg-[rgb(14,22,52)] px-4 py-5 text-left"
+              className={cn("metric-tile card text-left", locked && "opacity-70")}
             >
-              <p className="text-[12px] font-extrabold tracking-[0.12em] text-[#9aa3c2]">{metricLabel(id).toUpperCase()}</p>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-3)]">{metricLabel(id)}</p>
               {locked ? (
                 <>
-                  <Lock className="mt-3 text-[#9aa3c2]" size={22} />
-                  <p className="mt-2 text-[13px] font-bold text-[#b7bdd2]">Unlocks in senior year.</p>
+                  <Lock className="mt-3 text-[var(--ink-3)]" size={18} />
+                  <p className="mt-2 text-[12.5px] text-[var(--ink-3)]">Unlocks in senior year.</p>
                 </>
               ) : (
-                <p className={cn("mt-2 text-[34px] font-black", scoreColor(value))}>{value}</p>
+                <>
+                  <p className="mt-2 text-[40px] font-bold leading-none tracking-[-0.05em]" style={{ fontFamily: "var(--display)" }}>{value}</p>
+                  {Number.isFinite(numeric) ? (
+                    <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[0.08]">
+                      <div className="progress-fill h-full rounded-full" style={{ width: `${Math.max(3, Math.min(100, numeric))}%` }} />
+                    </div>
+                  ) : null}
+                </>
               )}
             </button>
           );
@@ -205,10 +227,8 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
   );
 }
 
-function scoreColor(value: number) {
-  if (value >= 90) return "text-[#3dde8a]";
-  if (value >= 70) return "text-[#f5c451]";
-  return "text-[#ff5d73]";
+function scoreColor(_value: number) {
+  return "text-[#f3f0ea]";
 }
 
 function metricLabel(metric: Metric) {
@@ -273,12 +293,14 @@ function Subscreen({ title, onBack, children }: { title: string; onBack: () => v
 
 function DetailCard({ kicker, title, onClick }: { kicker: string; title: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex items-center justify-between rounded-[22px] border border-[#243056] bg-[rgb(14,22,52)] px-5 py-4 text-left">
+    <button type="button" onClick={onClick} className="card group flex items-center justify-between px-5 py-4 text-left">
       <span>
-        <span className="block text-[11px] font-extrabold tracking-[0.14em] text-[#8ea0ff]">{kicker}</span>
-        <span className="mt-1 block text-[20px] font-extrabold">{title}</span>
+        <span className="block text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-c)]">{kicker}</span>
+        <span className="mt-1 block text-[18px] font-medium tracking-[-0.01em] text-[var(--ink)]">{title}</span>
       </span>
-      <ChevronRight className="text-[#9aa3c2]" />
+      <span className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] text-[var(--ink-3)] transition group-hover:translate-x-0.5 group-hover:text-[var(--ink)]">
+        <ChevronRight size={18} />
+      </span>
     </button>
   );
 }

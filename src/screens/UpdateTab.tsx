@@ -8,6 +8,7 @@ import {
   Globe,
   GraduationCap,
   Landmark,
+  Lock,
   Mail,
   Music,
   Palette,
@@ -17,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { Questy, ActionButton } from "@/components/ui";
+import { openPaywall, useIsPremium } from "@/components/Paywall";
 import { saveHomeProfile } from "@/lib/account";
 import { tierFor } from "@/lib/rank";
 import { displayedScores, recomputeScores } from "@/lib/scoring";
@@ -155,10 +157,10 @@ function readPhoto(file: File, ok: () => void, bad: () => void) {
 
 export function UpdateTab({ setTab }: { setTab: (tab: "questy") => void }) {
   const { profile, update } = useOnboarding();
+  const premium = useIsPremium();
   const profileRef = useRef(profile);
   profileRef.current = profile;
   const [category, setCategory] = useState<Category | null>(null);
-  const [hold, setHold] = useState<Category | null>(null);
   const [banner, setBanner] = useState<{ title: string; message: string } | null>(null);
   const scores = displayedScores(profile);
   const pillars: { id: Category; score: number }[] = [
@@ -187,16 +189,22 @@ export function UpdateTab({ setTab }: { setTab: (tab: "questy") => void }) {
   }
 
   function openCategory(item: Category) {
-    setHold(null);
+    if (!premium) {
+      openPaywall(`Update your ${item === "Rec Letters" ? "recommendations" : item.toLowerCase()} with Premium.`);
+      return;
+    }
     setCategory(item);
   }
 
   return (
-    <div className="mx-auto w-full max-w-[760px]">
+    <div className="mx-auto w-full max-w-[980px]">
       {banner ? (
-        <div className="mb-4 rounded-[18px] bg-[rgb(14,22,52)] px-4 py-3">
-          <p className="text-[16px] font-black">{banner.title}</p>
-          <p className="mt-1 text-[14px] font-semibold text-white/75">{banner.message}</p>
+        <div className="glass log-in mb-4 flex items-start gap-3 rounded-[20px] px-4 py-3.5">
+          <span className="agent-orb relative mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full"><Questy size={20} bounce={false} /></span>
+          <div>
+            <p className="text-[15px] font-semibold">{banner.title}</p>
+            <p className="mt-0.5 text-[13.5px] text-[var(--ink-2)]">{banner.message}</p>
+          </div>
         </div>
       ) : null}
       {category ? (
@@ -219,29 +227,26 @@ export function UpdateTab({ setTab }: { setTab: (tab: "questy") => void }) {
             ["#ff5d73", "Not Started", notStarted],
           ]}
           onOpen={openCategory}
-          onHold={setHold}
           onQuesty={() => setTab("questy")}
+          locked={!premium}
         />
       )}
-      {hold ? (
-        <div className="fixed inset-0 z-40 bg-black/55 px-5" onClick={() => setHold(null)}>
-          <div className="mx-auto mt-28 max-w-[380px] rounded-[18px] bg-[rgb(8,31,55)] p-5" onClick={(event) => event.stopPropagation()}>
-            <div className="flex items-center gap-3">
-              <span className="grid h-12 w-12 place-items-center rounded-xl bg-[#2745c7]/20 text-[#8ea0ff]">{ICONS[hold]}</span>
-              <div>
-                <p className="text-[20px] font-black">{hold}</p>
-                <p className="text-[14px] font-semibold text-white/75">{previewCount(profile, hold)}</p>
-              </div>
-            </div>
-            <p className="mt-4 text-[13px] font-semibold text-[#8ea0ff]">Release, then tap Open to view details.</p>
-            <button type="button" className="btn-blue mt-4 w-full" onClick={() => openCategory(hold)}>
-              {`Open ${hold}`}
-            </button>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
+}
+
+const PILLAR_TIP: Record<Category, string> = {
+  Academics: "Log your latest class grades — every grade you record sharpens this pillar.",
+  Testing: "Add an official SAT or ACT score, even a first baseline.",
+  Activities: "Add the activity you've spent the most time on and what you led.",
+  Essays: "Draft your first essay and have it rated.",
+  "Rec Letters": "Line up a teacher who has seen you at your best.",
+};
+
+function statusOf(score: number): { label: string; tone: string } {
+  if (score >= 90) return { label: "On track", tone: "#3dde8a" };
+  if (score >= 65) return { label: "In progress", tone: "#f5c451" };
+  return { label: "Not started", tone: "#ff7a8a" };
 }
 
 function Hub({
@@ -250,120 +255,139 @@ function Hub({
   pillars,
   counts,
   onOpen,
-  onHold,
   onQuesty,
+  locked,
 }: {
   profile: Profile;
   overall: number;
   pillars: { id: Category; score: number }[];
   counts: [string, string, number][];
   onOpen: (item: Category) => void;
-  onHold: (item: Category) => void;
   onQuesty: () => void;
+  locked: boolean;
 }) {
-  const color = bandColor(overall);
+  const tier = tierFor(overall);
+  // Questy's read: the weakest pillar is the highest-leverage move (Essays only once it opens).
+  const ranked = [...pillars].filter((item) => item.id !== "Essays" || item.score > 0).sort((a, b) => a.score - b.score);
+  const weakest = ranked[0] ?? pillars[0];
   return (
     <div>
-      <div className="flex items-start justify-between gap-4">
-        <h1 className="text-[40px] leading-[0.95] font-black tracking-[-0.04em]">{greetingLine(profile)}</h1>
-        <button type="button" aria-label="Questy" onClick={onQuesty} className="shrink-0">
-          <Questy size={84} />
-        </button>
+      <header>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--accent-c)]">Metrics</p>
+        <h1 className="mt-2">{greetingLine(profile)}</h1>
+      </header>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <section className="home-hero tilt relative overflow-hidden rounded-[30px] p-6">
+          <div className="relative flex items-center gap-6">
+            <OvrRing value={overall} />
+            <div className="min-w-0 flex-1">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[var(--ink-3)]">Student OVR</p>
+              <p className="mt-1 text-[22px] font-semibold tracking-[-0.02em]" style={{ fontFamily: "var(--display)", color: tier.color }}>
+                {tier.name}
+              </p>
+              <div className="mt-4 flex h-1.5 gap-1 overflow-hidden rounded-full">
+                {pillars.map((item) => (
+                  <span key={item.id} className="flex-1 rounded-full bg-white/[0.07]">
+                    <span className="block h-full rounded-full bg-[var(--accent-c)]" style={{ width: `${item.score}%`, opacity: 0.35 + item.score / 160 }} />
+                  </span>
+                ))}
+              </div>
+              <p className="mt-3 text-[12.5px] text-[var(--ink-3)]">
+                {counts.map(([, label, count]) => `${count} ${label.toLowerCase()}`).join(" · ")}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="agent-brief relative overflow-hidden rounded-[30px] p-6">
+          <div className="flex items-center gap-3">
+            <span className="agent-orb relative grid h-11 w-11 shrink-0 place-items-center rounded-full">
+              <Questy size={30} bounce={false} />
+            </span>
+            <div className="leading-tight">
+              <p className="text-[14px] font-semibold">Questy&apos;s read</p>
+              <p className="flex items-center gap-1.5 text-[11.5px] text-[var(--ink-3)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-c)] shadow-[0_0_8px_var(--accent-c)]" />
+                Updated from your latest numbers
+              </p>
+            </div>
+          </div>
+          <p className="mt-4 text-[17px] leading-snug tracking-[-0.01em]" style={{ fontFamily: "var(--display)" }}>
+            <span className="text-[var(--accent-c)]">{weakest.id}</span> is holding your OVR back at {weakest.score}. {PILLAR_TIP[weakest.id]}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button type="button" onClick={() => onOpen(weakest.id)} className="btn btn-blue h-11 w-auto px-5 text-[14px]">
+              {locked ? <Lock size={14} className="mr-1.5" /> : null}Fix {weakest.id} now
+            </button>
+            <button type="button" onClick={onQuesty} className="btn btn-white h-11 w-auto px-5 text-[14px]">
+              Ask Questy for a plan
+            </button>
+          </div>
+        </section>
       </div>
-      <div className="mt-6 flex items-center gap-5 rounded-[28px] border border-white/10 bg-[linear-gradient(180deg,rgba(91,140,255,0.18),transparent_42%),#101735] p-5 shadow-[0_6px_0_#070b16,inset_0_1px_0_rgba(255,255,255,0.1)]">
-        <OvrRing value={overall} color={color} />
-        <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-extrabold tracking-[0.14em] text-[#8ea0ff]">STUDENT OVR</p>
-          {counts.map(([swatch, label, count]) => (
-            <p key={label} className="mt-2 flex items-center justify-between gap-3 text-[14px] font-bold">
-              <span>
-                <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: swatch }} />
-                {label}
-              </span>
-              <span>{count}</span>
-            </p>
-          ))}
-        </div>
+
+      <div className="mt-10 mb-4 flex items-end justify-between">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.22em] text-[var(--ink-3)]">Five pillars</h2>
+        {locked ? (
+          <button type="button" onClick={() => openPaywall("Update your metrics with Premium.")} className="flex items-center gap-1.5 text-[12.5px] text-[var(--accent-c)]">
+            <Lock size={12} /> Updating is Premium
+          </button>
+        ) : null}
       </div>
-      <h2 className="mt-7 mb-4 text-[28px] font-black">Update Student OVR</h2>
-      <div className="flex flex-col gap-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {pillars.map((item) => (
-          <ScoreCard key={item.id} category={item.id} score={item.score} onOpen={() => onOpen(item.id)} onHold={() => onHold(item.id)} />
+          <ScoreCard key={item.id} category={item.id} score={item.score} detail={previewCount(profile, item.id)} focus={item.id === weakest.id} locked={locked} onOpen={() => onOpen(item.id)} />
         ))}
       </div>
     </div>
   );
 }
 
-function OvrRing({ value, color }: { value: number; color: string }) {
-  const radius = 46;
+function OvrRing({ value, size = 128 }: { value: number; size?: number }) {
+  const radius = 50;
   const circ = 2 * Math.PI * radius;
-  const dash = circ * (value / 100);
+  const dash = circ * (Math.max(0, Math.min(100, value)) / 100);
   return (
-    <div className="relative grid h-32 w-32 shrink-0 place-items-center">
+    <div className="ovr-dial relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
       <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full -rotate-90">
-        <circle cx="60" cy="60" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="8" />
-        <circle cx="60" cy="60" r={radius} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${dash} ${circ - dash}`} />
+        <circle cx="60" cy="60" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="9" />
+        <circle cx="60" cy="60" r={radius} fill="none" stroke="url(#metricRing)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${dash} ${circ - dash}`} className="transition-[stroke-dasharray] duration-1000" />
+        <defs>
+          <linearGradient id="metricRing" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#8cc8ff" />
+            <stop offset="100%" stopColor="#1f5bff" />
+          </linearGradient>
+        </defs>
       </svg>
-      <span className="text-[34px] font-black" style={{ color }}>
+      <span className="text-[38px] font-bold leading-none tracking-[-0.05em]" style={{ fontFamily: "var(--display)", fontSize: size * 0.3 }}>
         {value}
       </span>
     </div>
   );
 }
 
-function ScoreCard({ category, score, onOpen, onHold }: { category: Category; score: number; onOpen: () => void; onHold: () => void }) {
-  const color = bandColor(score);
-  const timer = useRef<number | null>(null);
-  const held = useRef(false);
-  function clear() {
-    if (timer.current != null) window.clearTimeout(timer.current);
-    timer.current = null;
-  }
+function ScoreCard({ category, score, detail, focus, locked, onOpen }: { category: Category; score: number; detail: string; focus: boolean; locked: boolean; onOpen: () => void }) {
+  const status = statusOf(score);
   return (
-    <button
-      type="button"
-      onClick={() => {
-        if (held.current) {
-          held.current = false;
-          return;
-        }
-        onOpen();
-      }}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        held.current = true;
-        onHold();
-      }}
-      onPointerDown={(event: ReactPointerEvent<HTMLButtonElement>) => {
-        if (event.pointerType === "mouse" && event.button !== 0) return;
-        held.current = false;
-        clear();
-        timer.current = window.setTimeout(() => {
-          held.current = true;
-          onHold();
-        }, 500);
-      }}
-      onPointerUp={clear}
-      onPointerLeave={clear}
-      onPointerCancel={clear}
-      className="flex items-center gap-4 rounded-[24px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.05),transparent_40%),#101735] px-4 py-4 text-left shadow-[0_5px_0_#070b16,inset_0_1px_0_rgba(255,255,255,0.1)] active:translate-y-1 active:shadow-[0_1px_0_#070b16]"
-    >
-      <span
-        className="grid h-16 w-16 shrink-0 place-items-center rounded-[20px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
-        style={{ background: `linear-gradient(180deg, ${PILLAR_FACE[category].face}, ${PILLAR_FACE[category].lip})`, boxShadow: `0 4px 0 ${PILLAR_FACE[category].lip}` }}
-      >
-        {ICONS[category]}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[20px] font-black">{category}</span>
-        <span className="mt-3 block h-2 overflow-hidden rounded-full bg-white/10">
-          <span className="block h-full rounded-full" style={{ width: `${score}%`, background: color, boxShadow: `0 0 12px ${color}` }} />
+    <button type="button" onClick={onOpen} className={cn("pillar-card group text-left", focus && "pillar-focus")}>
+      <div className="flex items-center justify-between gap-3">
+        <span className="pillar-icon grid h-10 w-10 shrink-0 place-items-center rounded-[12px]">{ICONS[category]}</span>
+        <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ink-3)]">
+          {locked ? <Lock size={11} /> : <span className="h-1.5 w-1.5 rounded-full" style={{ background: status.tone }} />}
+          {locked ? "Premium" : status.label}
         </span>
-      </span>
-      <span className="text-[28px] leading-none font-black" style={{ color }}>
-        {score}
-      </span>
+      </div>
+      <div className="mt-6 flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[16px] font-semibold tracking-[-0.01em]">{category}</p>
+          <p className="mt-0.5 truncate text-[12.5px] text-[var(--ink-3)]">{detail}</p>
+        </div>
+        <span className="pillar-num">{score}</span>
+      </div>
+      <div className="mt-4 h-[3px] overflow-hidden rounded-full bg-white/[0.06]">
+        <div className="pillar-bar h-full rounded-full transition-[width] duration-1000" style={{ width: `${Math.max(3, score)}%` }} />
+      </div>
     </button>
   );
 }
@@ -392,27 +416,24 @@ function CategoryScreen({
   onBanner: (banner: { title: string; message: string }) => void;
 }) {
   const title = category === "Rec Letters" ? "Recommendation Letters" : category;
-  const color = bandColor(score);
   return (
     <div>
-      <div className="relative overflow-hidden rounded-[32px] border border-white/10 bg-[radial-gradient(90%_80%_at_100%_0%,rgba(91,140,255,0.45),transparent_52%),radial-gradient(70%_70%_at_0%_100%,rgba(181,123,255,0.28),transparent_48%),linear-gradient(180deg,#1a2454,#101735)] px-5 py-5 shadow-[0_6px_0_#070b16,inset_0_1px_0_rgba(255,255,255,0.16)]">
-        <div className="pointer-events-none absolute -top-16 -right-10 h-40 w-40 rounded-full bg-[#7aa2ff]/25 blur-3xl" />
-        <div className="flex items-center gap-3">
-          <button type="button" aria-label="Back" onClick={onBack} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/15 bg-black/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
-            <ChevronLeft size={22} />
+      <div className="home-hero relative overflow-hidden rounded-[30px] p-6">
+        <div className="flex items-center gap-4">
+          <button type="button" aria-label="Back" onClick={onBack} className="glass grid h-11 w-11 shrink-0 place-items-center rounded-full">
+            <ChevronLeft size={20} />
           </button>
-          <div>
-            <p className="text-[11px] font-extrabold tracking-[0.18em] text-[#c9d4ff]">METRICS</p>
-            <h1 className="text-[32px] leading-none font-black">{title}</h1>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[var(--accent-c)]">Metrics</p>
+            <h1 className="mt-1">{title}</h1>
           </div>
+          <OvrRing value={score} size={96} />
         </div>
-        <div className="mt-4 flex items-center gap-3">
-          <div className="relative grid h-24 w-24 shrink-0 place-items-center">
-            <div className="absolute inset-1 rounded-full bg-[#2745c7]/50 blur-xl" />
-            <img src="/questy.png" alt="" className="relative h-24 w-24 object-contain drop-shadow-[0_12px_18px_rgba(39,69,199,0.55)]" />
-          </div>
-          <p className="min-w-0 flex-1 text-[15px] leading-5 font-bold text-[#e7ebff]">{METRIC_COPY[category]}</p>
-          <OvrRing value={score} color={color} />
+        <div className="mt-5 flex items-start gap-3 rounded-[18px] bg-white/[0.05] p-3.5">
+          <span className="agent-orb relative grid h-9 w-9 shrink-0 place-items-center rounded-full"><Questy size={24} bounce={false} /></span>
+          <p className="min-w-0 flex-1 text-[14.5px] leading-snug text-[var(--ink-2)]">
+            {METRIC_COPY[category]} <span className="text-[var(--ink)]">{PILLAR_TIP[category]}</span>
+          </p>
         </div>
       </div>
       <div className="mt-5">
@@ -432,7 +453,7 @@ function PlusButton({ onClick, label }: { onClick: () => void; label: string }) 
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="fixed right-5 bottom-28 z-20 grid h-14 w-14 place-items-center rounded-full bg-[#2745C7] text-white shadow-[0_0_24px_rgba(39,69,199,0.85)]"
+      className="fixed right-5 bottom-28 z-20 grid h-14 w-14 place-items-center rounded-full bg-[linear-gradient(135deg,#1f5bff,#8cc8ff)] text-white shadow-[0_18px_40px_-10px_rgba(47,107,255,.9),inset_0_1px_0_rgba(255,255,255,.4)] transition hover:scale-105 md:bottom-8 md:right-8"
     >
       <Plus size={26} />
     </button>
@@ -449,9 +470,10 @@ function MethodSheet({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-40 bg-black/55" onClick={onClose}>
-      <div className="absolute inset-x-0 bottom-0 rounded-t-[24px] bg-[rgb(14,22,52)] px-5 pt-5 pb-10" onClick={(event) => event.stopPropagation()}>
-        <p className="text-[15px] font-semibold text-white/80">Add an update manually or choose a photo from your library.</p>
+    <div className="sq-overlay fixed inset-0 z-40 grid place-items-end px-4 pb-6 sm:place-items-center md:pl-[284px]" onClick={onClose}>
+      <div className="sq-panel w-full max-w-[440px] rounded-[28px] p-6" onClick={(event) => event.stopPropagation()}>
+        <p className="text-[20px] font-semibold tracking-[-0.02em]" style={{ fontFamily: "var(--display)" }}>Add an update</p>
+        <p className="mt-1 text-[14px] text-[var(--ink-3)]">Type it in, or snap a photo of your report card.</p>
         <div className="mt-4 grid grid-cols-2 gap-3">
           <button type="button" className="btn-blue" onClick={onManual}>
             Manual
@@ -467,11 +489,11 @@ function MethodSheet({
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-40 overflow-y-auto bg-[#070A16] px-5 pt-6 pb-28">
-      <div className="mx-auto w-full max-w-[760px]">
+    <div className="sq-overlay fixed inset-0 z-40 overflow-y-auto px-4 pt-6 pb-28 md:pl-[284px]">
+      <div className="sq-panel mx-auto w-full max-w-[720px] rounded-[30px] p-5 sm:p-7">
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-[28px] font-black">{title}</h2>
-          <button type="button" onClick={onClose} className="text-[16px] font-black text-[#8ea0ff]">
+          <h2 className="text-[26px] font-semibold">{title}</h2>
+          <button type="button" onClick={onClose} className="btn btn-white h-10 w-auto px-4 text-[14px]">
             Done
           </button>
         </div>
@@ -561,24 +583,20 @@ function Academics({
         classes.map((course) => {
           const choice = CLASS_CHOICES.find((item) => item.id === course.icon || item.name.toLowerCase() === course.name.toLowerCase());
           const Icon = choice?.Icon ?? BookOpen;
-          const face = choice?.face ?? "#5b8cff";
-          const lip = choice?.lip ?? "#2745c7";
           const current = letterOf(course.grade);
           const grade = GRADE_LETTERS.find((item) => item.id === current);
           return (
-            <section key={course.id} className="rounded-[30px] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,0.07),transparent_30%),#101735] p-4 shadow-[0_6px_0_#070b16,inset_0_1px_0_rgba(255,255,255,0.12)]">
+            <section key={course.id} className="rounded-[24px] bg-[#16161a] p-4">
               <div className="flex items-center gap-3">
-                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] text-white" style={{ background: `linear-gradient(180deg, ${face}, ${lip})`, boxShadow: `0 4px 0 ${lip}, inset 0 1px 0 rgba(255,255,255,0.4)` }}>
-                  <Icon size={26} />
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#0c0c0f] text-[#f4efe6]">
+                  <Icon size={18} strokeWidth={1.5} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[12px] font-extrabold tracking-[0.14em] text-white/50">CLASS</p>
                   <h3 className="truncate text-[28px] leading-none font-black">{course.name}</h3>
                 </div>
                 {grade ? (
-                  <span className="grid h-14 min-w-14 place-items-center rounded-[18px] px-3 text-[28px] font-black text-[#10131c]" style={{ background: grade.face, boxShadow: `0 4px 0 ${grade.lip}` }}>
-                    {grade.id}
-                  </span>
+                  <span className="font-serif text-[32px] text-[#f3f0ea]">{grade.id}</span>
                 ) : (
                   <span className="text-[13px] font-extrabold text-white/45">Pick a grade</span>
                 )}
@@ -592,12 +610,10 @@ function Academics({
                       type="button"
                       aria-pressed={on}
                       onClick={() => pickGrade(course, letter.id)}
-                      className="flex min-h-[76px] flex-col items-center justify-center rounded-[18px] active:translate-y-1"
-                      style={{
-                        background: `linear-gradient(180deg, rgba(255,255,255,0.38), transparent 42%), ${letter.face}`,
-                        boxShadow: on ? `0 0 0 3px #fff, 0 5px 0 ${letter.lip}` : `0 5px 0 ${letter.lip}`,
-                        color: "#10131c",
-                      }}
+                      className={cn(
+                        "flex min-h-[64px] flex-col items-center justify-center border",
+                        on ? "border-[#f3f0ea] bg-[#f3f0ea] text-[#111]" : "border-white/15 bg-transparent text-[#f3f0ea]",
+                      )}
                     >
                       <span className="text-[28px] leading-none font-black">{letter.id}</span>
                       <span className="mt-1 text-[11px] font-extrabold">{letter.hint}</span>
@@ -624,8 +640,7 @@ function Academics({
                 key={choice.id}
                 type="button"
                 onClick={() => addClass(choice)}
-                className="flex items-center gap-3 rounded-[22px] px-3 py-3 text-left text-[#10131c] active:translate-y-1"
-                style={{ background: `linear-gradient(180deg, rgba(255,255,255,0.4), transparent 46%), ${choice.face}`, boxShadow: `0 5px 0 ${choice.lip}` }}
+                className="flex items-center gap-3 border border-white/15 px-3 py-3 text-left text-[#f3f0ea]"
               >
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-black/15">
                   <choice.Icon size={22} />

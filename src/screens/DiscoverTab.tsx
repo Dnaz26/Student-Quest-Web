@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Heart, MapPin, Share2, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ChevronRight, Heart, MapPin, Share2, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { ActionButton, EstimateNote } from "@/components/ui";
 import { admissionChance } from "@/lib/admission";
 import { googleFavicon, loadDiscoverCatalog, siteIcon, type CatalogCollege } from "@/lib/collegeSearch";
@@ -750,38 +750,118 @@ function CardStack({
 }) {
   const chance = admissionChance(college.acceptancePercent, overall);
   const published = college.acceptancePercent == null ? "—" : `${Math.round(college.acceptancePercent)}%`;
+  const fit = fitOf(chance);
+  const take = questyTake(college, overall, chance, lines);
+
+  // ← pass, → save, Enter opens details.
+  useEffect(() => {
+    if (sheet) return undefined;
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (event.key === "ArrowLeft") onPass();
+      else if (event.key === "ArrowRight") onSave();
+      else if (event.key === "Enter" && !(target && target.closest("button, [role=button]"))) onOpen();
+      else return;
+      event.preventDefault();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheet, onPass, onSave, onOpen]);
+
   return (
-    <div className="pb-28">
-      <div className="relative">
+    <div className="pb-28 md:pb-10">
+      <div className="relative mx-auto max-w-[620px]">
         <SwipeCard college={college} onOpen={onOpen} onPass={onPass} onSave={onSave}>
-          <p className="text-[12px] font-extrabold tracking-[0.16em] text-[#8ea0ff]">
-            {[college.city, college.state].filter(Boolean).join(", ") || "College"}
-          </p>
-          <h2 className="mt-2 font-serif text-[46px] leading-[0.95] italic">{college.name}</h2>
-          <div className="my-5 grid place-items-center">
-            <SchoolMark name={college.name} domain={college.domain} />
+          <div className="relative flex items-start justify-between gap-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-[var(--ink-2)]">
+              <MapPin size={12} />
+              {[college.city, college.state].filter(Boolean).join(", ") || "United States"}
+            </span>
+            <span className="fit-pill" style={{ color: fit.tone, borderColor: `${fit.tone}55`, background: `${fit.tone}14` }}>
+              {fit.label}
+            </span>
           </div>
-          <dl className="grid grid-cols-2 gap-3 border-t border-white/10 pt-5 sm:grid-cols-4">
-            <Stat label="Your Chance" value={chance == null ? "—" : `${chance}%`} color={chancePaint(chance)} />
+
+          <div className="relative mt-6 flex items-center gap-5">
+            <div className="school-halo shrink-0">
+              <SchoolMark name={college.name} domain={college.domain} />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[36px]">{college.name}</h2>
+              {college.schoolType ? <p className="mt-1.5 text-[13px] text-[var(--ink-3)]">{college.schoolType}{college.enrollment ? ` · ${college.enrollment.toLocaleString("en-US")} students` : ""}</p> : null}
+            </div>
+          </div>
+
+          <div className="relative mt-6 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-5 rounded-[22px] border border-white/10 bg-white/[0.04] p-4">
+            <ChanceDial value={chance} tone={fit.tone} />
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-c)]">
+                <img src="/questy.png" alt="" className="h-4 w-4" />
+                Questy&apos;s take
+              </p>
+              <p className="mt-1.5 text-[14.5px] leading-snug text-[var(--ink)]">{take}</p>
+            </div>
+          </div>
+
+          <dl className="relative mt-4 grid grid-cols-3 gap-2">
             <Stat label="Acceptance" value={published} />
-            <Stat label="SAT" value={college.averageSat == null ? "—" : String(college.averageSat)} />
-            <Stat label="GPA" value={college.averageGpa == null ? "—" : college.averageGpa.toFixed(2)} />
+            <Stat label="Avg SAT" value={college.averageSat == null ? "—" : String(college.averageSat)} />
+            <Stat label="Avg GPA" value={college.averageGpa == null ? "—" : college.averageGpa.toFixed(2)} />
           </dl>
-          <p className="mt-4 text-center text-[18px] font-black">{money(college.tuition)} tuition</p>
-          {chance != null ? <EstimateNote className="mt-3 text-center" /> : null}
+          <div className="relative mt-4 flex items-center justify-between text-[13px] text-[var(--ink-3)]">
+            <span>{money(college.tuition)} tuition / yr</span>
+            <span className="flex items-center gap-1 text-[var(--ink-2)]">Tap for full profile <ChevronRight size={14} /></span>
+          </div>
+          {chance != null ? <EstimateNote className="relative mt-2 text-[11px] font-normal text-[var(--ink-3)]" /> : null}
         </SwipeCard>
         {sheet ? <SchoolSheet college={sheet} onClose={onCloseSheet} /> : null}
       </div>
       {sheet ? null : (
-        <div className="fixed inset-x-0 bottom-24 z-20 flex items-end justify-center gap-12">
-          <LabeledButton label="Pass" onClick={onPass} className="bg-[#ef4444] text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
-            <X size={28} />
+        <div className="fixed inset-x-0 bottom-24 z-20 flex items-end justify-center gap-10 md:static md:mt-8">
+          <LabeledButton label="Pass" onClick={onPass} className="swipe-btn swipe-pass">
+            <X size={24} strokeWidth={2} />
           </LabeledButton>
-          <LabeledButton label="Add to Dream Schools" onClick={onSave} className="bg-[#22c55e] text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
-            <Heart size={28} />
+          <LabeledButton label="Add to Dream Schools" onClick={onSave} className="swipe-btn swipe-save">
+            <Heart size={24} strokeWidth={2} />
           </LabeledButton>
         </div>
       )}
+    </div>
+  );
+}
+
+function fitOf(chance: number | null): { label: string; tone: string } {
+  if (chance == null) return { label: "No data", tone: "#9fb3d9" };
+  if (chance >= 70) return { label: "Likely", tone: "#3dde8a" };
+  if (chance >= 35) return { label: "Target", tone: "#f5c451" };
+  return { label: "Reach", tone: "#ff7a8a" };
+}
+
+/** One sentence Questy writes for every card from the student's numbers. */
+function questyTake(college: CatalogCollege, overall: number, chance: number | null, lines: string[]): string {
+  const reasons = lines.filter(Boolean);
+  const lead = reasons.length ? `${reasons[0].replace(/\.$/, "")}. ` : "";
+  if (chance == null) return `${lead}${college.name} hasn't published an admit rate, so I can't estimate your odds yet.`;
+  if (chance >= 70) return `${lead}You're in a strong spot here — a likely school worth keeping on your list.`;
+  if (chance >= 35) return `${lead}A realistic target. Raising your OVR from ${overall} would push this into likely territory.`;
+  return `${lead}This is a reach. Pair it with targets, and focus on your weakest pillar to close the gap.`;
+}
+
+function ChanceDial({ value, tone }: { value: number | null; tone: string }) {
+  const radius = 30;
+  const circ = 2 * Math.PI * radius;
+  const dash = value == null ? 0 : circ * (value / 100);
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+    <div className="relative grid h-[84px] w-[84px] place-items-center">
+      <svg viewBox="0 0 72 72" className="absolute inset-0 -rotate-90">
+        <circle cx="36" cy="36" r={radius} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="6" />
+        <circle cx="36" cy="36" r={radius} fill="none" stroke={tone} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${dash} ${circ}`} style={{ filter: `drop-shadow(0 0 6px ${tone})` }} className="transition-[stroke-dasharray] duration-700" />
+      </svg>
+      <p className="text-[22px] font-bold leading-none tracking-[-0.04em]" style={{ fontFamily: "var(--display)" }}>{value == null ? "—" : `${value}%`}</p>
+    </div>
+    <p className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[var(--ink-3)]">Your odds</p>
     </div>
   );
 }
@@ -831,8 +911,8 @@ function SwipeCard({
     dragRef.current = false;
     setDragging(false);
     setX(0);
-    if (distance <= -90) onSave();
-    else if (distance >= 90) onPass();
+    if (distance >= 90) onSave();
+    else if (distance <= -90) onPass();
   }
   return (
     <div
@@ -849,15 +929,15 @@ function SwipeCard({
       onKeyDown={(event) => {
         if (event.key === "Enter") onOpen();
       }}
-      className="rounded-[36px] border border-white/10 bg-[radial-gradient(90%_50%_at_50%_0%,rgba(39,69,199,0.28),transparent_55%),rgb(14,22,52)] px-6 py-7 shadow-[0_24px_60px_rgba(0,0,0,0.35)]"
+      className="discover-card relative overflow-hidden rounded-[32px] p-6 sm:p-7"
       style={{
         transform: `translateX(${x}px) rotate(${x / 18}deg)`,
         transition: dragging ? "none" : "transform 180ms ease",
         touchAction: "none",
       }}
     >
-      {x >= 24 ? <p className="mb-2 text-[13px] font-black tracking-wide text-[#ef4444]">PASS</p> : null}
-      {x <= -24 ? <p className="mb-2 text-right text-[13px] font-black tracking-wide text-[#22c55e]">SAVE</p> : null}
+      <span className="swipe-stamp swipe-stamp-save" style={{ opacity: Math.min(1, Math.max(0, (x - 20) / 70)) }}>Save</span>
+      <span className="swipe-stamp swipe-stamp-pass" style={{ opacity: Math.min(1, Math.max(0, (-x - 20) / 70)) }}>Pass</span>
       {children}
     </div>
   );
@@ -928,7 +1008,7 @@ function SchoolSheet({ college, onClose }: { college: CatalogCollege; onClose: (
   }
 
   return (
-    <div className="absolute inset-0 z-10 flex flex-col overflow-hidden rounded-[28px] bg-[rgb(14,22,52)]" style={{ transform: `translateY(${pull}px)` }}>
+    <div className="sq-panel absolute inset-0 z-10 flex flex-col overflow-hidden rounded-[32px]" style={{ transform: `translateY(${pull}px)` }}>
       <div className="flex items-center px-4 pt-3">
         <div className="flex-1" />
         <button type="button" aria-label="Close school" onPointerDown={grab} className="h-1.5 w-14 rounded-full bg-white/30" />
@@ -941,7 +1021,7 @@ function SchoolSheet({ college, onClose }: { college: CatalogCollege; onClose: (
       {copied ? <p className="px-5 text-right text-[12px] font-bold text-[#8ea0ff]">Copied</p> : null}
       <div className="flex items-center gap-3 px-5 pt-2">
         <SchoolMark name={college.name} domain={college.domain} large />
-        <h2 className="font-serif text-[26px] leading-tight italic">{college.name}</h2>
+        <h2 className="text-[26px] font-semibold leading-tight tracking-[-0.03em]">{college.name}</h2>
       </div>
       <div className="mt-3 flex justify-center gap-2">
         {[0, 1].map((dot) => (
@@ -959,11 +1039,11 @@ function SchoolSheet({ college, onClose }: { college: CatalogCollege; onClose: (
       >
         <section className="w-full shrink-0 snap-center overflow-y-auto px-5 pb-4">
           <h3 className="text-[18px] font-black">Key Facts</h3>
-          <dl className="mt-3 space-y-2">
-            {facts.map(([label, value]) => (
-              <div key={label} className="flex items-center justify-between gap-3 text-[14px]">
-                <dt className="font-semibold text-[#9aa3c2]">{label}</dt>
-                <dd className="text-right font-extrabold">{value}</dd>
+          <dl className="mt-3 grid grid-cols-2 gap-2">
+            {facts.filter(([, value]) => value !== "—").map(([label, value]) => (
+              <div key={label} className="rounded-[16px] border border-white/10 bg-white/[0.04] px-3.5 py-3">
+                <dt className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-3)]">{label}</dt>
+                <dd className="mt-1 text-[16px] font-semibold text-[var(--ink)]">{value}</dd>
               </div>
             ))}
           </dl>
@@ -972,18 +1052,20 @@ function SchoolSheet({ college, onClose }: { college: CatalogCollege; onClose: (
         </section>
         <section className="w-full shrink-0 snap-center overflow-y-auto px-5 pb-4">
           <h3 className="text-[18px] font-black">Outcomes</h3>
-          <dl className="mt-3 space-y-2">
-            {outcomes.map(([label, value]) => (
-              <div key={label} className="flex items-center justify-between gap-3 text-[14px]">
-                <dt className="font-semibold text-[#9aa3c2]">{label}</dt>
-                <dd className="font-extrabold">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <h3 className="mt-5 text-[18px] font-black">Top Undergraduate Majors</h3>
-          <p className="mt-2 text-[14px] font-semibold text-[#9aa3c2]">Waiting on data</p>
-          <h3 className="mt-5 text-[18px] font-black">Popular Alumni</h3>
-          <p className="mt-2 text-[14px] font-semibold text-[#9aa3c2]">Waiting on data</p>
+          {outcomes.some(([, value]) => value !== "—") ? (
+            <dl className="mt-3 grid grid-cols-2 gap-2">
+              {outcomes.filter(([, value]) => value !== "—").map(([label, value]) => (
+                <div key={label} className="rounded-[16px] border border-white/10 bg-white/[0.04] px-3.5 py-3">
+                  <dt className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-3)]">{label}</dt>
+                  <dd className="mt-1 text-[16px] font-semibold text-[var(--ink)]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="mt-3 rounded-[16px] border border-white/10 bg-white/[0.04] px-4 py-3 text-[13.5px] text-[var(--ink-3)]">
+              Outcome data for {college.name} isn&apos;t in the catalog yet. Ask Questy how it compares to your other schools.
+            </p>
+          )}
         </section>
       </div>
     </div>
@@ -1329,9 +1411,9 @@ function Toggles({ values, onToggle }: { values: Record<string, boolean>; onTogg
 
 function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <div className="rounded-[16px] bg-black/20 px-2 py-3">
-      <dt className="text-[11px] font-bold tracking-wide text-[#9aa3c2] uppercase">{label}</dt>
-      <dd className="mt-1 text-[22px] font-black" style={color ? { color } : undefined}>
+    <div className="rounded-[16px] border border-white/10 bg-white/[0.04] px-3 py-3 text-center">
+      <dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-3)]">{label}</dt>
+      <dd className="mt-1 text-[22px] font-semibold tracking-[-0.03em]" style={{ fontFamily: "var(--display)", ...(color ? { color } : {}) }}>
         {value}
       </dd>
     </div>
@@ -1344,7 +1426,7 @@ function LabeledButton({ label, onClick, className, children }: { label: string;
       <button type="button" aria-label={label} onClick={onClick} className={cn("grid h-16 w-16 place-items-center rounded-full", className)}>
         {children}
       </button>
-      <span className="text-center text-[11px] leading-tight font-bold">{label}</span>
+      <span className="text-center text-[11px] leading-tight font-medium text-[var(--ink-2)]">{label}</span>
     </div>
   );
 }

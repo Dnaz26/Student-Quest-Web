@@ -34,7 +34,7 @@ export type ChatQuestion = { question: string; options: string[] };
 
 export type ChatPrompt = { category: string; question: string; options: string[]; questions: ChatQuestion[] };
 
-export type ChatMessage = { id: string; role: "user" | "questy"; text: string; prompt?: ChatPrompt };
+export type ChatMessage = { id: string; role: "user" | "questy"; text: string; prompt?: ChatPrompt; note?: string };
 
 export type SavedChat = {
   id: string;

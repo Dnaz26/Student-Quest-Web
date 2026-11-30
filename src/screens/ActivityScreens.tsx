@@ -19,7 +19,9 @@ import { ServiceIcon } from "@/components/icons";
 import { ActionButton, Chip, OptionRow, Range, Screen, SearchField, Toggle } from "@/components/ui";
 import { ACTIVITY_CATEGORIES, IMPACT_LEVELS, ROLES, categoryLabel, orderedCategories } from "@/onboarding/data";
 import { detailBubble, lineBubble } from "@/onboarding/i18n";
-import { blankDetail, useOnboarding } from "@/onboarding/store";
+import { useOnboarding } from "@/onboarding/store";
+import { Interview } from "@/components/Interview";
+import { activityQuestions, detailFromAnswers } from "@/onboarding/interviews";
 import { cn } from "@/lib/utils";
 import type { ActivityDetail } from "@/onboarding/types";
 
@@ -205,23 +207,17 @@ function DurationWheel({
 }
 
 export function ActivityDetailScreen({ category, index }: { category: string; index: number }) {
-  const { t, locale, profile, updateDetail, push, back, progress } = useOnboarding();
+  const { t, profile, updateDetail, push, back, progress } = useOnboarding();
   const names = profile.activities[category] ?? [];
   const name = names[index];
   const key = `${category}#${index}`;
-  const stored = profile.details[key];
-  const detail = stored ?? blankDetail();
-  const [roleOpen, setRoleOpen] = useState(false);
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
     if (!name) back();
   }, [name, back]);
 
   if (!name) return null;
-
-  function patch(next: Partial<ActivityDetail>) {
-    updateDetail(key, { ...detail, ...next });
-  }
 
   function continueNext() {
     const ordered = orderedCategories(profile.categories);
@@ -237,139 +233,35 @@ export function ActivityDetailScreen({ category, index }: { category: string; in
     push({ step: "improvement" });
   }
 
-  const ready = Boolean(detail.role && detail.level && detail.impact.trim());
-
   return (
     <Screen
       header="progress"
       progress={progress ?? 0.98}
-      bubble={detailBubble(locale, name)}
+      bubble={`${t("Tell me about")} ${name}.\n${t("Three quick questions.")}`}
       footer={
-        <ActionButton enabled={ready} onClick={continueNext}>
+        <ActionButton enabled={done} onClick={continueNext}>
           {t("Continue")}
         </ActionButton>
       }
     >
-      <div className="flex flex-col gap-3 pb-2">
-        <div className="card">
-          <div className="mb-3 flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#1a2454] text-[#3e6ef0]">
-              <User size={18} />
-            </span>
-            <span className="text-[16px] font-extrabold">{t("Role")}</span>
-          </div>
-          <button type="button" onClick={() => setRoleOpen((open) => !open)} className="field w-full">
-            <span className={cn("flex-1 text-left text-[15px] font-bold", detail.role ? "text-white" : "text-[#8e93a8]")}>
-              {detail.role ? t(detail.role) : t("Select role")}
-            </span>
-            <ChevronDown size={18} className="text-[#9aa0b4]" />
-          </button>
-          {roleOpen ? (
-            <div className="menu mt-2 max-h-48 overflow-y-auto">
-              {ROLES.map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  onClick={() => {
-                    patch({ role });
-                    setRoleOpen(false);
-                  }}
-                >
-                  {t(role)}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="card">
-          <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#1a2454] text-[#3e6ef0]">
-              <Calendar size={18} />
-            </span>
-            <span className="text-[16px] font-extrabold">{t("Duration")}</span>
-          </div>
-          <div className="mt-3 grid grid-cols-2 rounded-full bg-[#0c1228] p-1">
-            {(["months", "years"] as const).map((unit) => (
-              <button
-                key={unit}
-                type="button"
-                onClick={() => patch({ unit, duration: unit === "months" ? 3 : 1 })}
-                className={cn(
-                  "h-11 rounded-full text-[15px] font-extrabold",
-                  detail.unit === unit ? "bg-[#2745C7] text-white shadow-[0_4px_0_#16308f]" : "text-[#9aa0b8]",
-                )}
-              >
-                {t(unit === "months" ? "Months" : "Years")}
-              </button>
-            ))}
-          </div>
-          <DurationWheel unit={detail.unit} value={detail.duration} onChange={(duration) => patch({ duration })} t={t} />
-          <div className="mt-2 flex items-center justify-between gap-3 px-1">
-            <span className="text-[15px] font-extrabold">{t("I'm still involved")}</span>
-            <Toggle
-              on={detail.stillInvolved}
-              label={t("I'm still involved")}
-              onChange={(stillInvolved) => patch({ stillInvolved })}
-            />
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#1a2454] text-[#3e6ef0]">
-              <Clock size={18} />
-            </span>
-            <span className="text-[16px] font-extrabold">{t("Weekly hours")}</span>
-          </div>
-          <p className="mt-3 text-center text-[16px] font-extrabold text-[#3e6ef0]">
-            {detail.hours} {detail.hours === 1 ? t("hr") : t("hrs")}
-          </p>
-          <Range
-            label={t("Weekly hours")}
-            min={0}
-            max={10}
-            value={detail.hours}
-            onChange={(hours) => patch({ hours })}
-          />
-        </div>
-
-        <div className="card">
-          <div className="mb-2 flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#1a2454] text-[#3e6ef0]">
-              <Star size={18} />
-            </span>
-            <span className="text-[16px] font-extrabold">{t("Impact")}</span>
-          </div>
-          <textarea
-            maxLength={140}
-            value={detail.impact}
-            placeholder={t("e.g. Supervised activities, led a team, organized events")}
-            onChange={(event) => patch({ impact: event.target.value.slice(0, 140) })}
-            className="area placeholder:text-[14px] placeholder:font-semibold placeholder:text-[#8e93a8]"
-          />
-          <p className="text-right text-[12px] font-bold text-[#8e93a8]">{detail.impact.length}/140</p>
-        </div>
-
-        <div className="card">
-          <div className="mb-1 flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#1a2454] text-[#3e6ef0]">
-              <ChartColumn size={18} />
-            </span>
-            <span>
-              <span className="block text-[16px] font-extrabold">{t("Impact level")}</span>
-              <span className="block text-[12px] font-semibold text-[#8e93a8]">{t("Your level of responsibility")}</span>
-            </span>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            {IMPACT_LEVELS.map((level) => (
-              <Chip key={level} fit selected={detail.level === level} onClick={() => patch({ level })}>
-                {t(level)}
-              </Chip>
-            ))}
-          </div>
+      <div className="mb-5 flex items-center gap-3">
+        <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-white/[0.07] text-[var(--accent-c)] shadow-[inset_0_1px_0_rgba(255,255,255,.15)]">
+          {ICONS[category] ?? <Star size={20} />}
+        </span>
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-3)]">{t(categoryLabel(category))}</p>
+          <p className="truncate text-[20px] font-semibold tracking-[-0.02em]" style={{ fontFamily: "var(--display)" }}>{name}</p>
         </div>
       </div>
+      <Interview
+        key={key}
+        questions={activityQuestions(category, name)}
+        onChange={() => setDone(false)}
+        onComplete={(answers) => {
+          updateDetail(key, detailFromAnswers(answers));
+          setDone(true);
+        }}
+      />
     </Screen>
   );
 }

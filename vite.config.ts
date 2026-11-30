@@ -4,6 +4,7 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { completeQuesty } from "./server/questyReply";
+import { billingRoute } from "./server/billingRoute";
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -14,9 +15,23 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
-function questyApi(keys: { openai: string; deepseek: string }): Plugin {
+function questyApi(keys: { openai: string; deepseek: string; stripe: string }): Plugin {
   const handle = async (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => {
     const url = req.url?.split("?")[0];
+    if (url?.startsWith("/api/billing/") && req.method === "POST") {
+      let body: Record<string, string | undefined> = {};
+      try {
+        const raw = await readBody(req);
+        body = raw ? JSON.parse(raw) : {};
+      } catch {
+        // empty body
+      }
+      const [status, json] = await billingRoute(keys.stripe, url.split("/").pop() ?? "", body);
+      res.statusCode = status;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(json));
+      return;
+    }
     if (url !== "/api/questy" || req.method !== "POST") {
       next();
       return;
@@ -58,7 +73,7 @@ function questyApi(keys: { openai: string; deepseek: string }): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
-    plugins: [react(), tailwindcss(), questyApi({ openai: env.OPENAI_API_KEY || "", deepseek: env.DEEPSEEK_API_KEY || "" })],
+    plugins: [react(), tailwindcss(), questyApi({ openai: env.OPENAI_API_KEY || "", deepseek: env.DEEPSEEK_API_KEY || "", stripe: env.STRIPE_SECRET_KEY || "" })],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

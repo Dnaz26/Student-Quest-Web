@@ -1,7 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useOnboarding } from "@/onboarding/store";
+import { ApplicationPreview } from "@/components/ApplicationPreview";
+import type { Profile } from "@/onboarding/types";
 
 export function EstimateNote({ className }: { className?: string }) {
   return <p className={cn("text-[12px] font-semibold text-white/60", className)}>Model estimate, not a guaranteed result</p>;
@@ -21,27 +23,147 @@ export function Questy({ size, bounce = true }: { size: number; bounce?: boolean
   );
 }
 
+const THINKING = ["Reading your answers", "Updating your application", "Planning the next question"];
+
+/** Questy "thinks" for a beat, then streams the line in, like an agent at work. */
 function SpeechBubble({ text }: { text: string }) {
   const [count, setCount] = useState(0);
+  const [thinking, setThinking] = useState(true);
+  const [phase, setPhase] = useState(0);
 
   useEffect(() => {
     setCount(0);
+    setThinking(true);
+    setPhase(0);
     if (!text) return undefined;
-    let shown = 0;
-    const timer = window.setInterval(() => {
-      shown += 1;
-      setCount(shown);
-      if (shown >= text.length) window.clearInterval(timer);
-    }, 18);
-    return () => window.clearInterval(timer);
+    const steps = window.setInterval(() => setPhase((current) => Math.min(current + 1, THINKING.length - 1)), 260);
+    let typer = 0;
+    const start = window.setTimeout(() => {
+      window.clearInterval(steps);
+      setThinking(false);
+      let shown = 0;
+      typer = window.setInterval(() => {
+        shown += 2;
+        setCount(Math.min(shown, text.length));
+        if (shown >= text.length) window.clearInterval(typer);
+      }, 22);
+    }, 780);
+    return () => {
+      window.clearInterval(steps);
+      window.clearTimeout(start);
+      window.clearInterval(typer);
+    };
   }, [text]);
 
-  const done = count >= text.length;
+  const done = !thinking && count >= text.length;
 
   return (
-    <div className="bubble mx-auto mt-1 w-full max-w-[440px] whitespace-pre-line" aria-label={text}>
-      {text.slice(0, count)}
-      {done ? null : <span className="stream-caret" aria-hidden="true" />}
+    <div className="bubble w-full whitespace-pre-line" aria-label={text}>
+      {thinking ? (
+        <span className="flex items-center gap-2.5 text-[15px] font-medium text-[var(--ink-3)]" style={{ fontFamily: "var(--body)" }}>
+          <span className="thinking-dots" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="shimmer-text">{THINKING[phase]}…</span>
+        </span>
+      ) : (
+        <>
+          {text.slice(0, count)}
+          {done ? null : <span className="stream-caret" aria-hidden="true" />}
+        </>
+      )}
+    </div>
+  );
+}
+
+const STEP_ORDER = [
+  "signup",
+  "discovery",
+  "gender",
+  "grade",
+  "demographics",
+  "dream",
+  "major",
+  "classes",
+  "scores",
+  "recommendations",
+  "activities",
+  "activity-lines",
+  "activity-detail",
+  "improvement",
+] as const;
+
+const STEP_SECTION: Record<string, string> = {
+  signup: "Account",
+  discovery: "About you",
+  gender: "About you",
+  grade: "About you",
+  demographics: "Background",
+  dream: "Goals",
+  major: "Goals",
+  classes: "Academics",
+  scores: "Academics",
+  recommendations: "Recommenders",
+  activities: "Activities",
+  "activity-lines": "Activities",
+  "activity-detail": "Activities",
+  improvement: "Growth",
+};
+
+/** What Questy has written into the application so far, newest last. */
+function agentLog(profile: Profile): string[] {
+  const log: string[] = [];
+  const name = profile.name.trim() || profile.firstName.trim();
+  if (name) log.push(`Added ${name.split(" ")[0]} to your application`);
+  if (profile.grade) log.push(`Set grade to ${profile.grade}`);
+  if (profile.school.trim()) log.push(`Linked ${profile.school.trim()}`);
+  if (profile.dreamSchool) log.push(`Targeting ${profile.dreamSchool}`);
+  if (profile.major) log.push(`Major set to ${profile.major}`);
+  const classes = profile.classes.filter((slot) => slot.name.trim()).length;
+  if (classes) log.push(`Logged ${classes} class${classes === 1 ? "" : "es"}`);
+  if (profile.sat.trim()) log.push(`Recorded SAT ${profile.sat.trim()}`);
+  if (profile.act.trim()) log.push(`Recorded ACT ${profile.act.trim()}`);
+  const activities = Object.values(profile.activities ?? {}).flat().filter((item) => item.trim()).length;
+  if (activities) log.push(`Captured ${activities} activit${activities === 1 ? "y" : "ies"}`);
+  return log.slice(-3);
+}
+
+/** Questy sits on top: avatar with halo, live status, the spoken line, then what it just did. */
+function AgentPanel({ bubble, rocketSize, showRocket }: { bubble?: string; rocketSize: number; showRocket: boolean }) {
+  const { profile } = useOnboarding();
+  const log = agentLog(profile);
+  return (
+    <div className="flex w-full flex-col items-center text-center">
+      <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--ink-3)]">
+        <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-c)] shadow-[0_0_10px_var(--accent-c)]" />
+        Questy · building your application
+      </p>
+      {bubble ? (
+        <div className="mt-3 w-full">
+          <SpeechBubble text={bubble} />
+        </div>
+      ) : null}
+      <div className="agent-halo relative mt-2 grid place-items-center">
+        <Questy size={showRocket ? rocketSize : Math.round(rocketSize * 0.8)} />
+      </div>
+      {log.length ? (
+        <ul className="mt-4 flex flex-wrap justify-center gap-2">
+          {log.map((line, index) => (
+            <li
+              key={line}
+              className={cn(
+                "glass flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-[12px]",
+                index === log.length - 1 ? "log-in text-[var(--ink)]" : "text-[var(--ink-3)]",
+              )}
+            >
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-[var(--accent-c)]/20 text-[10px] text-[var(--accent-c)]">✓</span>
+              {line}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
@@ -63,50 +185,96 @@ export function Screen({
   overlay?: ReactNode;
   children?: ReactNode;
 }) {
-  const { back, t } = useOnboarding();
-  const rocketSize = rocket === "lg" ? 214 : rocket === "sm" ? 132 : 156;
+  const { back, t, frame } = useOnboarding();
+  const rocketSize = rocket === "lg" ? 220 : rocket === "sm" ? 170 : 196;
+  const footerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const stepIndex = STEP_ORDER.indexOf(frame.step as (typeof STEP_ORDER)[number]);
+  const section = STEP_SECTION[frame.step];
+
+  // Enter = continue. Typing-first: no need to reach for the mouse.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      const typing = !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      // 1–9 = pick that choice on screen.
+      if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey && /^[1-9]$/.test(event.key)) {
+        const option = contentRef.current?.querySelectorAll<HTMLButtonElement>(".option-row, [data-option]")[Number(event.key) - 1];
+        if (option && !document.querySelector("[role=dialog]")) {
+          event.preventDefault();
+          option.click();
+          option.focus({ preventScroll: true });
+        }
+        return;
+      }
+      if (event.key !== "Enter" || event.defaultPrevented || event.shiftKey || event.isComposing) return;
+      if (target && (target.tagName === "TEXTAREA" || target.tagName === "BUTTON" || target.closest("form") || target.closest("[role=dialog]"))) return;
+      const primary = footerRef.current?.querySelector<HTMLButtonElement>("button.btn-blue:not(:disabled)");
+      if (!primary) return;
+      event.preventDefault();
+      primary.click();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <div className="app-bg relative flex min-h-dvh flex-col">
       {header !== "none" && (
-        <div className="mx-auto flex w-full max-w-[1180px] items-center gap-3 px-6 pt-5 md:px-10">
-          <button
-            type="button"
-            aria-label={t("Back")}
-            onClick={back}
-            className="grid h-11 w-11 place-items-center text-white"
-          >
-            <ArrowLeft size={26} strokeWidth={2.4} />
+        <div className="sticky top-0 z-30 mx-auto flex w-full max-w-[1180px] items-center gap-4 px-5 pb-3 pt-[max(16px,env(safe-area-inset-top))] sm:px-8">
+          <button type="button" aria-label={t("Back")} onClick={back} className="glass grid h-11 w-11 shrink-0 place-items-center rounded-full">
+            <ArrowLeft size={18} strokeWidth={1.75} />
           </button>
-          {header === "progress" && (
-            <div
-              className="h-2 flex-1 overflow-hidden rounded-full bg-[#343855]"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(progress * 100)}
-            >
+          <div className="min-w-0 flex-1">
+            {section ? (
+              <p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--ink-3)]">
+                <span className="text-[var(--ink-2)]">{t(section)}</span>
+                {stepIndex >= 0 ? <span>· {stepIndex + 1} / {STEP_ORDER.length}</span> : null}
+              </p>
+            ) : null}
+            {header === "progress" && (
               <div
-                className="h-full rounded-full bg-[#2745C7] transition-[width] duration-500"
-                style={{ width: `${Math.round(progress * 100)}%` }}
-              />
-            </div>
-          )}
+                className="flex h-1.5 gap-1"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(progress * 100)}
+              >
+                {STEP_ORDER.map((step, position) => {
+                  const reached = stepIndex >= 0 ? position <= stepIndex : position / STEP_ORDER.length < progress;
+                  const current = position === stepIndex;
+                  return (
+                    <span
+                      key={step}
+                      className={cn(
+                        "h-full flex-1 rounded-full transition-all duration-700",
+                        reached ? "progress-fill" : "bg-white/10",
+                        current && "seg-current",
+                      )}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <ApplicationPreview />
         </div>
       )}
-      <div className="mx-auto grid w-full max-w-[1180px] flex-1 content-start gap-8 px-6 py-6 sm:grid-cols-[minmax(220px,320px)_minmax(0,1fr)] sm:items-start sm:px-8 sm:py-8">
-        <aside className="flex flex-col items-center sm:sticky sm:top-8">
-          {bubble ? <SpeechBubble text={bubble} /> : null}
-          {rocket !== "none" ? (
-            <div className="relative mt-4 flex justify-center">
-              <div className="absolute top-8 h-28 w-28 rounded-full bg-[#3a2c86]/45 blur-2xl" />
-              <Questy size={rocketSize} />
+      <div className="mx-auto flex w-full max-w-[660px] flex-1 flex-col items-stretch gap-7 px-5 pb-24 pt-2 sm:pt-6">
+        <section className="agent-in">
+          <AgentPanel bubble={bubble} rocketSize={rocketSize} showRocket={rocket !== "none"} />
+        </section>
+        <div className="stage-in flex min-w-0 flex-col">
+          {children ? (
+            <div ref={contentRef} className="stage opt-scope w-full rounded-[32px] p-5 sm:p-8">
+              {children}
             </div>
           ) : null}
-        </aside>
-        <div className="flex min-w-0 flex-col">
-          {children ? <div className="w-full">{children}</div> : null}
-          {footer ? <div className="mt-8 w-full max-w-[560px]">{footer}</div> : null}
+          {footer ? (
+            <div ref={footerRef} className="mt-6 w-full">
+              {footer}
+            </div>
+          ) : null}
         </div>
       </div>
       {overlay}

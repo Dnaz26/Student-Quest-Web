@@ -14,7 +14,7 @@ import { useOnboarding } from "@/onboarding/store";
 import type { Locale, Profile } from "@/onboarding/types";
 
 const INVITE_TEXT = "Join me on StudentQuest — build your college readiness profile. https://studentquest.app";
-const SUPPORT_EMAIL = "support@studentquestapp.com";
+const SUPPORT_EMAIL = "support@studentquest.app";
 const REVIEW_URL = "https://apps.apple.com/app/id6740000000?action=write-review";
 const APP_VERSION = "1.0";
 
@@ -58,7 +58,7 @@ const FAQ = [
   {
     id: "privacy",
     question: "Is my data private?",
-    answer: "StudentQuest stores profile data securely and uses it to personalize your experience. Review our Privacy Policy in Settings for full details.",
+    answer: "Your profile and Questy chats are saved for your account. Questy also sends your message and selected profile details to outside AI providers, and student information is used to improve Questy for students generally. Read the Privacy Policy for what is stored, who can see it, and how to ask for deletion.",
   },
   {
     id: "account",
@@ -77,7 +77,7 @@ const SOCIALS = [
 type View = "root" | "edit" | "support" | "contact" | "bug" | "faq" | "language" | "privacy" | "terms" | "about";
 type AlertKind = "enabled" | "denied" | null;
 
-const glass = "rounded-[22px] border border-white/12 bg-white/[0.06] shadow-[0_12px_32px_rgba(0,0,0,0.28)] backdrop-blur-xl";
+const glass = "rounded-2xl border border-white/8 bg-[#16161a]";
 
 export function SettingsScreen({ onBack, onCounseling }: { onBack: () => void; onCounseling: () => void }) {
   const { profile, update, locale, setLocale, go } = useOnboarding();
@@ -171,7 +171,10 @@ export function SettingsScreen({ onBack, onCounseling }: { onBack: () => void; o
           <div className="grid grid-cols-4 gap-2">
             <Tile icon={<Users size={18} />} label="Invite Friends" onClick={() => void invite()} />
             <Tile icon={<Bell size={18} />} label="Notifications" onClick={notifications} />
-            <Tile icon={<Headphones size={18} />} label="Support" onClick={() => setView("support")} />
+            <a href="/support" className={cn(glass, "grid min-h-[92px] place-items-center px-1 py-3 text-center text-[12px] font-black leading-tight")}>
+              <Headphones size={18} className="text-[#7f97ff]" />
+              Support
+            </a>
             <a href={REVIEW_URL} target="_blank" rel="noreferrer" className={cn(glass, "grid min-h-[92px] place-items-center px-1 py-3 text-center text-[12px] font-black leading-tight")}>
               <Star size={18} className="text-[#7f97ff]" />
               Review
@@ -182,8 +185,8 @@ export function SettingsScreen({ onBack, onCounseling }: { onBack: () => void; o
           <p className="mb-3 mt-6 text-[13px] font-black tracking-[0.08em]">App</p>
           <div className={cn(glass, "overflow-hidden")}>
             <Row icon={<Globe size={18} />} title="Language" trailing={language.flag} onClick={() => setView("language")} />
-            <Row icon={<Shield size={18} />} title="Privacy Policy" onClick={() => setView("privacy")} />
-            <Row icon={<FileText size={18} />} title="Terms of Service" onClick={() => setView("terms")} />
+            <Row icon={<Shield size={18} />} title="Privacy Policy" href="/privacy" />
+            <Row icon={<FileText size={18} />} title="Terms of Service" href="/terms" />
             <Row icon={<Info size={18} />} title="About StudentQuest" onClick={() => setView("about")} />
           </div>
 
@@ -275,13 +278,26 @@ function Tile({ icon, label, onClick }: { icon: ReactNode; label: string; onClic
   );
 }
 
-function Row({ icon, title, trailing, onClick }: { icon: ReactNode; title: string; trailing?: string; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="flex w-full items-center gap-3 border-b border-white/8 px-4 py-4 text-left last:border-b-0">
+function Row({ icon, title, trailing, onClick, href }: { icon: ReactNode; title: string; trailing?: string; onClick?: () => void; href?: string }) {
+  const className = "flex w-full items-center gap-3 border-b border-white/8 px-4 py-4 text-left last:border-b-0";
+  const body = (
+    <>
       <span className="text-[#7f97ff]">{icon}</span>
       <span className="flex-1 text-[16px] font-extrabold">{title}</span>
       {trailing ? <span className="text-[20px]">{trailing}</span> : null}
       <ChevronRight size={16} className="text-white/40" />
+    </>
+  );
+  if (href) {
+    return (
+      <a href={href} className={className}>
+        {body}
+      </a>
+    );
+  }
+  return (
+    <button type="button" onClick={onClick} className={className}>
+      {body}
     </button>
   );
 }
@@ -373,7 +389,7 @@ function SupportHome({ onBack, onOpen }: { onBack: () => void; onOpen: (view: Vi
         </p>
       </section>
       <div className="mt-4 flex flex-col gap-3">
-        <SupportLink icon={<MessageSquare size={20} />} title="Contact Support" subtitle="Tell us what you need — we respond quickly." onClick={() => onOpen("contact")} />
+        <SupportLink icon={<MessageSquare size={20} />} title="Contact Support" subtitle="Email us about your account, a bug, or a feature." onClick={() => onOpen("contact")} />
         <SupportLink icon={<Bug size={20} />} title="Report a Bug" subtitle="Share details and an optional screenshot." onClick={() => onOpen("bug")} />
         <SupportLink icon={<Info size={20} />} title="FAQ" subtitle="Search answers about StudentQuest." onClick={() => onOpen("faq")} />
         <SupportLink icon={<Mail size={20} />} title="Email Support" subtitle={SUPPORT_EMAIL} href={mailto("StudentQuest Help")} />

@@ -339,9 +339,9 @@ describe("questy reply parser", () => {
 describe("questy system prompt", () => {
   it("lives on the server and stays out of the client", () => {
     const prompt = readFileSync(path.resolve("server/questySystemPrompt.ts"), "utf8");
-    expect(prompt).toContain("RESPONSE QUALITY & TONE:");
+    expect(prompt).toContain("WHO YOU ARE");
     expect(prompt).toContain("WEEKLY CHECK-INS:");
-    expect(prompt).toContain("You've got this!");
+    expect(prompt).toContain("PREDICTIONS AND STRATEGY");
     const root = path.resolve("src");
     const files: string[] = [];
     const walk = (dir: string) => {

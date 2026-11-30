@@ -3,6 +3,8 @@ import { Briefcase, CloudUpload, GraduationCap, Landmark, Minus, Plus } from "lu
 import { CollegeLogo } from "@/components/CollegeLogo";
 import { QuestionBadge } from "@/components/icons";
 import { ActionButton, OptionRow, Screen, SearchField } from "@/components/ui";
+import { Interview, type InterviewAnswers } from "@/components/Interview";
+import { recommenderCount, recommenderQuestions, recsFromAnswers } from "@/onboarding/interviews";
 import { CLASS_CATALOG, LETTER_GRADES, MAJORS } from "@/onboarding/data";
 import { useCollegeSuggestions } from "@/lib/useCollegeSearch";
 import { useOnboarding } from "@/onboarding/store";
@@ -253,71 +255,30 @@ export function ScoresScreen() {
 
 export function RecommendationsScreen() {
   const { t, profile, update, push, progress } = useOnboarding();
+  const [answers, setAnswers] = useState<InterviewAnswers>({});
+  const count = recommenderCount(answers);
+  const questions = recommenderQuestions(count);
+  const finished = Boolean(answers.count) && questions.every((question) => answers[question.id]?.trim());
 
-  function setCount(count: number) {
-    const next = Math.min(5, Math.max(1, count));
-    update({
-      recCount: next,
-      recs: Array.from({ length: next }, (_, index) => profile.recs[index] ?? ""),
-    });
+  function save(next: InterviewAnswers) {
+    setAnswers(next);
+    const total = recommenderCount(next);
+    const recs = recsFromAnswers(next, total);
+    update({ recCount: Math.max(1, total), recs: recs.length ? recs : [""] });
   }
 
   return (
     <Screen
       header="progress"
       progress={progress ?? 0.9}
-      bubble={t("Choose how many\nrecommendations you want, then\nenter each name.")}
+      bubble={t("Let's line up your recommenders.\nI'll ask a few quick questions.")}
       footer={
-        <div className="flex flex-col gap-3">
-          <button type="button" onClick={() => push({ step: "activities" })} className="py-1 text-[16px] font-bold text-[#9aa0b4]">
-            {t("Skip")}
-          </button>
-          <ActionButton onClick={() => push({ step: "activities" })}>{t("Continue")}</ActionButton>
-        </div>
+        <ActionButton enabled={finished} onClick={() => push({ step: "activities" })}>
+          {t("Continue")}
+        </ActionButton>
       }
     >
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <p className="text-[18px] font-extrabold">{t("How many")}</p>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              aria-label="-"
-              onClick={() => setCount(profile.recCount - 1)}
-              className="grid h-9 w-9 place-items-center rounded-full bg-[#2745C7] text-white"
-            >
-              <Minus size={18} strokeWidth={3} />
-            </button>
-            <span className="w-4 text-center text-[20px] font-black">{profile.recCount}</span>
-            <button
-              type="button"
-              aria-label="+"
-              onClick={() => setCount(profile.recCount + 1)}
-              className="grid h-9 w-9 place-items-center rounded-full bg-[#2745C7] text-white"
-            >
-              <Plus size={18} strokeWidth={3} />
-            </button>
-          </div>
-        </div>
-        {profile.recs.map((note, index) => (
-          <div key={index} className="rounded-[20px] border border-[#2a3360] bg-[#171c36] p-4">
-            <p className="text-[16px] font-extrabold">
-              {t("Recommender")} {index + 1}
-            </p>
-            <textarea
-              value={note}
-              onChange={(event) => {
-                const recs = profile.recs.map((item, itemIndex) => (itemIndex === index ? event.target.value : item));
-                update({ recs });
-              }}
-              placeholder={t(
-                "Ex: She taught me AP Biology for two years\nEx: I led lab groups and she saw me help classmates catch up",
-              )}
-              className="area mt-2 placeholder:text-[13px] placeholder:font-semibold placeholder:whitespace-pre-line placeholder:text-[#8e93a8]"
-            />
-          </div>
-        ))}
-      </div>
+      <Interview questions={questions} onChange={save} onComplete={save} />
     </Screen>
   );
 }
