@@ -37,6 +37,13 @@ export function WelcomeScreen() {
             {t("Log In")}
           </ActionButton>
         </div>
+        <button
+          type="button"
+          onClick={() => push({ step: "app" })}
+          className="mt-6 w-full text-center text-[30px] font-bold text-[var(--ink-3)]"
+        >
+          {t("skip")}
+        </button>
         <nav className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] text-[var(--ink-3)]" aria-label="Public pages">
           <a href="/support" className="underline">Support</a>
           <a href="/privacy" className="underline">Privacy</a>
