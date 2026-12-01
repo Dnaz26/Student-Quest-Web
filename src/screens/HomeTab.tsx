@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowLeft, ClipboardCheck, GraduationCap, Lock, Mail, Minus, Plus, Settings, TrendingUp, Users, X } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, GraduationCap, Lock, Mail, Minus, Plus, RotateCcw, RotateCw, Settings, Trash2, TrendingUp, Users, X } from "lucide-react";
 import { ActionButton, Questy } from "@/components/ui";
 import { PlayerCard } from "@/components/PlayerCard";
 import { FramedPhoto } from "@/components/FramedPhoto";
@@ -303,9 +303,10 @@ function EditProfile({ profile, onSave }: { profile: Profile; onSave: (patch: Pa
         save(frame);
       }}
     >
-      <label className="sq-edit-profile__photo" aria-label="Choose profile photo">
-        {photo ? <FramedPhoto src={photo} alt="Profile photo preview" frame={frame} onAspect={setAspect} /> : initials([firstName, lastName].join(" "))}
-        <input
+      <div className="sq-edit-profile__photo-wrap">
+        <label className="sq-edit-profile__photo" aria-label="Choose profile photo">
+          {photo ? <FramedPhoto src={photo} alt="Profile photo preview" frame={frame} onAspect={setAspect} /> : initials([firstName, lastName].join(" "))}
+          <input
           ref={photoInput}
           type="file"
           accept="image/*"
@@ -314,8 +315,15 @@ function EditProfile({ profile, onSave }: { profile: Profile; onSave: (patch: Pa
             choosePhoto(event.target.files?.[0]);
             event.target.value = "";
           }}
-        />
-      </label>
+          />
+        </label>
+        {photo ? <button type="button" className="sq-edit-profile__remove" aria-label="Remove profile photo" onClick={() => {
+          setPhoto("");
+          setFrame({ ...DEFAULT_PHOTO_FRAME });
+          setDraftFrame({ ...DEFAULT_PHOTO_FRAME });
+          setAdjusting(false);
+        }}><Trash2 size={18} aria-hidden="true" /></button> : null}
+      </div>
       <button type="button" className="sq-edit-profile__adjust" onClick={() => {
         if (!photo) { photoInput.current?.click(); return; }
         setDraftFrame(frame);
@@ -365,6 +373,11 @@ function EditProfile({ profile, onSave }: { profile: Profile; onSave: (patch: Pa
               <button type="button" aria-label="Zoom out" onClick={() => changeZoom(draftFrame.zoom - 0.1)}><Minus size={18} /></button>
               <input id="sq-photo-zoom" type="range" min="1" max="3" step="0.01" value={draftFrame.zoom} onChange={(event) => changeZoom(Number(event.target.value))} />
               <button type="button" aria-label="Zoom in" onClick={() => changeZoom(draftFrame.zoom + 0.1)}><Plus size={18} /></button>
+            </div>
+            <div className="sq-photo-crop__rotate">
+              <span>Rotate</span>
+              <button type="button" aria-label="Rotate left" onClick={() => setDraftFrame((current) => boundPhotoFrame({ ...current, rotation: ((current.rotation || 0) + 270) % 360, x: 0, y: 0 }, aspect))}><RotateCcw size={20} /> Left</button>
+              <button type="button" aria-label="Rotate right" onClick={() => setDraftFrame((current) => boundPhotoFrame({ ...current, rotation: ((current.rotation || 0) + 90) % 360, x: 0, y: 0 }, aspect))}><RotateCw size={20} /> Right</button>
             </div>
             <div className="sq-photo-crop__actions">
               <button type="button" onClick={() => setAdjusting(false)}>Cancel</button>

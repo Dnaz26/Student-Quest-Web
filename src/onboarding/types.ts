@@ -158,7 +158,7 @@ export type DreamSchoolRecord = {
   averageSat: number | null;
 };
 
-export type PhotoFrame = { x: number; y: number; zoom: number };
+export type PhotoFrame = { x: number; y: number; zoom: number; rotation?: number };
 
 export type Profile = {
   name: string;

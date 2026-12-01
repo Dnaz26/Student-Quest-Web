@@ -198,6 +198,10 @@
   cursor: pointer;
 }
 
+.sq-edit-profile__photo-wrap { position: relative; width: 128px; margin: 0 auto; }
+.sq-edit-profile__remove { position: absolute; right: -9px; bottom: -9px; z-index: 2; display: grid; width: 34px; height: 34px; place-items: center; border: 2px solid #fff; border-radius: 50%; background: #d52d3e; color: #fff; cursor: pointer; }
+.sq-edit-profile__remove:hover, .sq-edit-profile__remove:focus-visible { background: #af172b; outline: 2px solid #fff; outline-offset: 2px; }
+
 .sq-edit-profile__adjust {
   align-self: center;
   margin-top: -7px;
@@ -249,6 +253,10 @@
 .sq-photo-crop__zoom label { font-weight: 750; }
 .sq-photo-crop__zoom button { display: grid; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 50%; background: #183473; }
 .sq-photo-crop__zoom input { min-width: 0; flex: 1; accent-color: #286bff; }
+.sq-photo-crop__rotate { display: flex; width: 100%; align-items: center; justify-content: center; gap: 12px; color: #fff; }
+.sq-photo-crop__rotate span { font-weight: 750; }
+.sq-photo-crop__rotate button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid #7b9adb; border-radius: 8px; color: #fff; }
+.sq-photo-crop__rotate button:hover, .sq-photo-crop__rotate button:focus-visible { background: #1554c8; outline: 2px solid #8bb9ff; }
 .sq-photo-crop__actions { display: flex; width: 100%; justify-content: flex-end; gap: 12px; margin-top: 5px; }
 .sq-photo-crop__actions > button:first-child { padding: 10px 20px; border: 1px solid #7b9adb; border-radius: 8px; color: #fff; }
 .sq-photo-crop__actions .btn { width: auto; min-width: 165px; }
@@ -330,11 +338,11 @@
   color: var(--rank-base);
   font-family: var(--display);
   font-size: clamp(100px, 11vw, 153px);
-  font-style: italic;
+  font-style: normal;
   font-weight: 1000;
   line-height: .83;
-  letter-spacing: -.105em;
-  padding-right: .1em;
+  letter-spacing: -.035em;
+  text-align: center;
   -webkit-text-stroke: 1px var(--rank-light);
   text-shadow: 3px 5px 0 var(--rank-dark), 0 0 20px var(--rank-glow);
 }
