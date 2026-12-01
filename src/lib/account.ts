@@ -1,5 +1,6 @@
-import { isLocale, type BillingCycle, type DreamSchoolRecord, type Frame, type Locale, type Profile, type SavedScores } from "@/onboarding/types";
+import { isLocale, type BillingCycle, type DreamSchoolRecord, type Frame, type Locale, type PhotoFrame, type Profile, type SavedScores } from "@/onboarding/types";
 import { cleanDomain } from "./collegeSearch";
+import { readPhotoFrame } from "./photoFrame";
 import { getSupabase } from "./supabase";
 
 export type AccountView = {
@@ -19,6 +20,7 @@ export type AccountView = {
   sat: string;
   act: string;
   photo: string;
+  photoFrame: PhotoFrame;
   pro: boolean;
   promoWolves: boolean;
   renewalCancelled: boolean;
@@ -140,6 +142,7 @@ export async function loadAccount(): Promise<AccountView> {
     sat: text(home.sat_total_score),
     act: text(home.act_composite_score),
     photo: photoUrl(home.avatar_base64),
+    photoFrame: readPhotoFrame(home.avatar_frame),
     pro: stripeActive || (!ended && (text(home.account_plan).toLowerCase() === "pro" || promoWolves)),
     promoWolves: !ended && promoWolves,
     renewalCancelled: !ended && renewalCancelled,
@@ -178,6 +181,7 @@ export function profileFromAccount(account: AccountView): Partial<Profile> {
     sat: account.sat,
     act: account.act,
     photo: account.photo,
+    photoFrame: account.photoFrame,
     pro: account.pro,
     promoWolves: account.promoWolves,
     renewalCancelled: account.renewalCancelled,
@@ -242,6 +246,7 @@ export async function saveHomeProfile(profile: Profile): Promise<void> {
         premium_access_ends_at: profile.downgradeAt ?? "",
         welcome_language_code: profile.languageCode,
         avatar_base64: profile.photo,
+        avatar_frame: profile.photoFrame,
       },
     },
     { onConflict: "user_id,snapshot_key" },

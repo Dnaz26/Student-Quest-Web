@@ -1,11 +1,14 @@
 import type { CSSProperties } from "react";
 import { tierFor } from "@/lib/rank";
 import { playerCardFinishFor } from "@/lib/playerCardFinish";
+import { FramedPhoto } from "@/components/FramedPhoto";
+import type { PhotoFrame } from "@/onboarding/types";
 
 type PlayerCardProps = {
   name: string;
   username: string;
   photo: string;
+  photoFrame: PhotoFrame;
   year: string;
   ovr: number;
   onPhoto: () => void;
@@ -14,7 +17,7 @@ type PlayerCardProps = {
   onYear: () => void;
 };
 
-export function PlayerCard({ name, username, photo, year, ovr, onPhoto, onProfile, onRank, onYear }: PlayerCardProps) {
+export function PlayerCard({ name, username, photo, photoFrame, year, ovr, onPhoto, onProfile, onRank, onYear }: PlayerCardProps) {
   const tier = tierFor(ovr);
   const finish = playerCardFinishFor(ovr);
   const style = {
@@ -30,7 +33,7 @@ export function PlayerCard({ name, username, photo, year, ovr, onPhoto, onProfil
       <div className="sq-player__inner">
         <div className="sq-player__sheen" aria-hidden="true" />
         <button type="button" className="sq-player__photo" aria-label="Choose profile photo" onClick={onPhoto}>
-          {photo ? <img src={photo} alt={name ? `${name}'s profile` : "Profile"} /> : <span>{initials(name || username)}</span>}
+          {photo ? <FramedPhoto src={photo} alt={name ? `${name}'s profile` : "Profile"} frame={photoFrame} /> : <span>{initials(name || username)}</span>}
         </button>
         <button type="button" className="sq-player__username" onClick={onProfile} aria-label="Edit profile">
           @{username.trim() || "username"}

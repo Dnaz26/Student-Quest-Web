@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { t as translate } from "./i18n";
+import { readPhotoFrame } from "@/lib/photoFrame";
 import {
   blankDetail,
   emptyClasses,
@@ -53,6 +54,7 @@ function load(): Saved | null {
       profile: {
         ...initialProfile,
         ...data.profile,
+        photoFrame: readPhotoFrame(data.profile.photoFrame),
         password: "",
         classes,
         recs: data.profile.recs?.length ? data.profile.recs : [""],

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowLeft, ClipboardCheck, GraduationCap, Lock, Mail, Settings, TrendingUp, Users, X } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, GraduationCap, Lock, Mail, Minus, Plus, Settings, TrendingUp, Users, X } from "lucide-react";
 import { ActionButton, Questy } from "@/components/ui";
 import { PlayerCard } from "@/components/PlayerCard";
+import { FramedPhoto } from "@/components/FramedPhoto";
 import { playerCardFinishFor } from "@/lib/playerCardFinish";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 import { saveHomeProfile } from "@/lib/account";
@@ -11,6 +12,8 @@ import type { ClassSlot, ExamScore, ImprovementSeries, Letter, Profile } from "@
 import { nextTier, tierFor, RANK_TIERS } from "@/lib/rank";
 import { activityScores, displayedScores, gradeName, isSenior, recomputeScores } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
+import { boundPhotoFrame, DEFAULT_PHOTO_FRAME, readPhotoFrame } from "@/lib/photoFrame";
+import type { PhotoFrame } from "@/onboarding/types";
 import "./home.css";
 
 type Tab = "home" | "dream" | "questy" | "discover" | "update";
@@ -42,7 +45,6 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
   const { profile, update } = useOnboarding();
   const [sheet, setSheet] = useState<Sheet>("home");
   const [metric, setMetric] = useState<Metric | null>(null);
-  const photoRef = useRef<HTMLInputElement>(null);
   const scores = displayedScores(profile);
   const tier = tierFor(scores.overall);
   const rankFinish = playerCardFinishFor(scores.overall);
@@ -61,15 +63,6 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
     const full = { ...patch, savedScores, rankTier, improvementSeries };
     update(full);
     void saveHomeProfile({ ...next, ...full });
-  }
-
-  function savePhoto(file: File | undefined) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") commit({ photo: reader.result });
-    };
-    reader.readAsDataURL(file);
   }
 
   if (sheet === "settings") {
@@ -124,14 +117,14 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
           name={fullName}
           username={profile.username}
           photo={profile.photo}
+          photoFrame={profile.photoFrame}
           year={gradeName(profile.grade)}
           ovr={scores.overall}
-          onPhoto={() => photoRef.current?.click()}
+          onPhoto={() => setSheet("edit")}
           onProfile={() => setSheet("edit")}
           onRank={() => setSheet("rank")}
           onYear={() => setSheet("school")}
         />
-        <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(event) => savePhoto(event.target.files?.[0])} />
 
         <div className="sq-home__right">
           <section className="sq-metrics" aria-labelledby="sq-metrics-title">
@@ -263,36 +256,123 @@ function EditProfile({ profile, onSave }: { profile: Profile; onSave: (patch: Pa
   const [lastName, setLastName] = useState(profile.lastName || profile.name.split(" ").slice(1).join(" "));
   const [username, setUsername] = useState(profile.username);
   const [photo, setPhoto] = useState(profile.photo);
+  const [frame, setFrame] = useState<PhotoFrame>(() => readPhotoFrame(profile.photoFrame));
+  const [draftFrame, setDraftFrame] = useState<PhotoFrame>(frame);
+  const [aspect, setAspect] = useState(1);
+  const [adjusting, setAdjusting] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const drag = useRef<{ pointerId: number; x: number; y: number; frame: PhotoFrame } | null>(null);
+
+  useEffect(() => {
+    if (!adjusting) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAdjusting(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [adjusting]);
+
+  function save(chosenFrame: PhotoFrame) {
+    const name = [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
+    onSave({ firstName: firstName.trim(), lastName: lastName.trim(), name, username: username.trim(), photo, photoFrame: chosenFrame });
+  }
+
+  function choosePhoto(file: File | undefined) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") return;
+      setPhoto(reader.result);
+      setFrame({ ...DEFAULT_PHOTO_FRAME });
+      setDraftFrame({ ...DEFAULT_PHOTO_FRAME });
+      setAspect(1);
+      setAdjusting(true);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function changeZoom(zoom: number) {
+    setDraftFrame((current) => boundPhotoFrame({ ...current, zoom }, aspect));
+  }
+
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        const name = [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
-        onSave({ firstName: firstName.trim(), lastName: lastName.trim(), name, username: username.trim(), photo });
+        save(frame);
       }}
     >
-      <label className="mx-auto grid h-28 w-28 cursor-pointer place-items-center overflow-hidden rounded-full bg-[#121833] text-3xl font-black">
-        {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : initials([firstName, lastName].join(" "))}
+      <label className="sq-edit-profile__photo" aria-label="Choose profile photo">
+        {photo ? <FramedPhoto src={photo} alt="Profile photo preview" frame={frame} onAspect={setAspect} /> : initials([firstName, lastName].join(" "))}
         <input
+          ref={photoInput}
           type="file"
           accept="image/*"
           className="hidden"
           onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = () => {
-              if (typeof reader.result === "string") setPhoto(reader.result);
-            };
-            reader.readAsDataURL(file);
+            choosePhoto(event.target.files?.[0]);
+            event.target.value = "";
           }}
         />
       </label>
+      <button type="button" className="sq-edit-profile__adjust" onClick={() => {
+        if (!photo) { photoInput.current?.click(); return; }
+        setDraftFrame(frame);
+        setAdjusting(true);
+      }}>Adjust photo</button>
       <Field label="First name" value={firstName} onChange={setFirstName} />
       <Field label="Last name" value={lastName} onChange={setLastName} />
       <Field label="Username" value={username} onChange={setUsername} />
       <ActionButton type="submit">Save Changes</ActionButton>
+      {adjusting && photo ? (
+        <div className="sq-photo-crop__backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAdjusting(false); }}>
+          <div className="sq-photo-crop" role="dialog" aria-modal="true" aria-labelledby="sq-photo-crop-title">
+            <button type="button" className="sq-photo-crop__close" aria-label="Close photo adjustment" onClick={() => setAdjusting(false)}><X size={25} /></button>
+            <h2 id="sq-photo-crop-title">Adjust photo</h2>
+            <div
+              className="sq-photo-crop__frame"
+              aria-label="Drag photo to reposition"
+              onPointerDown={(event) => {
+                event.preventDefault();
+                event.currentTarget.setPointerCapture(event.pointerId);
+                drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, frame: draftFrame };
+              }}
+              onPointerMove={(event) => {
+                const start = drag.current;
+                if (!start || start.pointerId !== event.pointerId) return;
+                const size = event.currentTarget.clientWidth;
+                setDraftFrame(boundPhotoFrame({
+                  ...start.frame,
+                  x: start.frame.x + (event.clientX - start.x) / size,
+                  y: start.frame.y + (event.clientY - start.y) / size,
+                }, aspect));
+              }}
+              onPointerUp={(event) => {
+                if (drag.current?.pointerId === event.pointerId) drag.current = null;
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+              }}
+              onPointerCancel={() => { drag.current = null; }}
+            >
+              <FramedPhoto src={photo} alt="Adjusted profile photo preview" frame={draftFrame} onAspect={(next) => {
+                setAspect(next);
+                setDraftFrame((current) => boundPhotoFrame(current, next));
+              }} />
+            </div>
+            <p className="sq-photo-crop__hint">Drag photo to reposition</p>
+            <div className="sq-photo-crop__zoom">
+              <label htmlFor="sq-photo-zoom">Zoom</label>
+              <button type="button" aria-label="Zoom out" onClick={() => changeZoom(draftFrame.zoom - 0.1)}><Minus size={18} /></button>
+              <input id="sq-photo-zoom" type="range" min="1" max="3" step="0.01" value={draftFrame.zoom} onChange={(event) => changeZoom(Number(event.target.value))} />
+              <button type="button" aria-label="Zoom in" onClick={() => changeZoom(draftFrame.zoom + 0.1)}><Plus size={18} /></button>
+            </div>
+            <div className="sq-photo-crop__actions">
+              <button type="button" onClick={() => setAdjusting(false)}>Cancel</button>
+              <ActionButton onClick={() => save(draftFrame)}>Save Changes</ActionButton>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </form>
   );
 }

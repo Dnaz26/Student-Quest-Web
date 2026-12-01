@@ -158,6 +158,8 @@ export type DreamSchoolRecord = {
   averageSat: number | null;
 };
 
+export type PhotoFrame = { x: number; y: number; zoom: number };
+
 export type Profile = {
   name: string;
   firstName: string;
@@ -191,6 +193,7 @@ export type Profile = {
   memberSince: string | null;
   languageCode: Locale;
   photo: string;
+  photoFrame: PhotoFrame;
   dreamSchools: string[];
   dreamSchoolRecords: DreamSchoolRecord[];
   selectedDreamSchoolId: string | null;
@@ -320,6 +323,7 @@ export const initialProfile: Profile = {
   memberSince: null,
   languageCode: "en",
   photo: "",
+  photoFrame: { x: 0, y: 0, zoom: 1 },
   dreamSchools: [],
   dreamSchoolRecords: [],
   selectedDreamSchoolId: null,

@@ -9,7 +9,6 @@ import {
   Globe,
   GraduationCap,
   Landmark,
-  Lock,
   Mail,
   Music,
   Palette,
@@ -220,7 +219,6 @@ export function UpdateTab({ setTab }: { setTab: (tab: "questy") => void }) {
           overall={clampScore(scores.overall)}
           pillars={pillars}
           onOpen={openCategory}
-          locked={!premium}
         />
       )}
     </div>
@@ -240,7 +238,7 @@ type MetricStatus = "complete" | "progress" | "not-started";
 function statusOf(score: number): { kind: MetricStatus; label: string } {
   if (score >= 90) return { kind: "complete", label: "Complete" };
   if (score >= 65) return { kind: "progress", label: "In progress" };
-  return { kind: "not-started", label: "Not started" };
+  return { kind: "not-started", label: "" };
 }
 
 function StatusMark({ kind }: { kind: MetricStatus }) {
@@ -252,16 +250,16 @@ function Hub({
   overall,
   pillars,
   onOpen,
-  locked,
 }: {
   profile: Profile;
   overall: number;
   pillars: { id: Category; score: number }[];
   onOpen: (item: Category) => void;
-  locked: boolean;
 }) {
   const tier = tierFor(overall);
   const complete = pillars.filter((item) => statusOf(item.score).kind === "complete").length;
+  const newProfile = pillars.every((item) => statusOf(item.score).kind === "not-started");
+  const percentComplete = Math.round((complete / pillars.length) * 100);
   return (
     <div className="metric-overview">
       <header className="metric-overview__header">
@@ -281,8 +279,9 @@ function Hub({
             <div>
               <h2 id="metric-journey-title">Your Profile Journey</h2>
               <p>From first update to a complete college profile.</p>
+              {newProfile ? <button type="button" className="metric-journey__start" onClick={() => onOpen("Academics")}>Start with Academics <span aria-hidden="true">→</span></button> : null}
             </div>
-            <span className="metric-journey__count">{complete} of 5 complete</span>
+            <span className={cn("metric-journey__count", complete === 0 && "metric-journey__count--empty")}>{complete} of 5 complete</span>
           </div>
           <div className="metric-journey__steps" aria-label="Profile journey checkpoints">
             {pillars.map((item, index) => {
@@ -292,7 +291,7 @@ function Hub({
                 <div key={item.id} className={cn("metric-journey__step", `metric-journey__step--${status.kind}`, linked && "metric-journey__step--linked")}>
                   <span className="metric-journey__node">{ICONS[item.id]}</span>
                   <span className="metric-journey__step-label">{item.id}</span>
-                  <span className="metric-journey__step-status"><StatusMark kind={status.kind} />{status.label}</span>
+                  {status.kind !== "not-started" ? <span className="metric-journey__step-status"><StatusMark kind={status.kind} />{status.label}</span> : null}
                 </div>
               );
             })}
@@ -303,11 +302,7 @@ function Hub({
 
       <div className="metric-overview__section-head">
         <h2>Your metrics</h2>
-        {locked ? (
-          <button type="button" onClick={() => openPaywall("Update your metrics with Premium.")} className="metric-overview__premium">
-            <Lock size={16} /> Premium editing
-          </button>
-        ) : null}
+        <span className={cn("metric-overview__progress", complete === 0 && "metric-overview__progress--empty")}>{percentComplete}% completed</span>
       </div>
       <div className="metric-overview__cards">
         {pillars.map((item) => (
@@ -345,14 +340,14 @@ function ScoreCard({ category, score, detail, onOpen }: { category: Category; sc
   const status = statusOf(score);
   const color = { Academics: "blue", Testing: "violet", Activities: "teal", Essays: "magenta", "Rec Letters": "amber" }[category];
   return (
-    <button type="button" onClick={onOpen} className={cn("metric-overview__card", `metric-overview__card--${color}`)} aria-label={`${category}: ${detail}. ${status.label}`}>
+    <button type="button" onClick={onOpen} className={cn("metric-overview__card", `metric-overview__card--${color}`)} aria-label={`${category}: ${detail}${status.label ? `. ${status.label}` : ""}`}>
       <div className="metric-overview__card-top">
         <span className="metric-overview__card-icon">{ICONS[category]}</span>
-        <StatusMark kind={status.kind} />
+        {status.kind !== "not-started" ? <StatusMark kind={status.kind} /> : null}
       </div>
       <h3>{category}</h3>
       <p>{detail}</p>
-      <span className={cn("metric-overview__card-status", `metric-overview__card-status--${status.kind}`)}><StatusMark kind={status.kind} />{status.label}</span>
+      {status.kind !== "not-started" ? <span className={cn("metric-overview__card-status", `metric-overview__card-status--${status.kind}`)}><StatusMark kind={status.kind} />{status.label}</span> : null}
     </button>
   );
 }
