@@ -1,7 +1,7 @@
 import type { DiscoverFilters, Profile } from "@/onboarding/types";
 import { MAJORS } from "@/onboarding/data";
 import { admissionChance } from "@/lib/admission";
-import type { CatalogCollege } from "@/lib/collegeSearch";
+import { collegeSearchAlias, type CatalogCollege } from "@/lib/collegeSearch";
 import { getSupabase } from "@/lib/supabase";
 
 export const DISCOVER_PILLS = ["Fun", "For You", "Reach", "Target", "Safety", "Favorites", "Search"] as const;
@@ -335,6 +335,13 @@ function patternMatches(college: CatalogCollege, pattern: FunPattern): boolean {
   return true;
 }
 
+export function admissionChanceTone(chance: number | null): "low" | "mid" | "high" | "unavailable" {
+  if (chance == null) return "unavailable";
+  if (chance < 20) return "low";
+  if (chance < 80) return "mid";
+  return "high";
+}
+
 export function rankedDecks(
   catalog: CatalogCollege[],
   filters: DiscoverFilters,
@@ -344,7 +351,6 @@ export function rankedDecks(
   const rows = catalog.flatMap((college) => {
     if (!passesHard(college, filters, home)) return [];
     const chance = admissionChance(college.acceptancePercent, userScore);
-    if (chance == null) return [];
     const fit = fitFrom(contributions(college, filters, home), true).score;
     return [{ college, chance, fit, tuition: college.tuition }];
   });
@@ -353,8 +359,8 @@ export function rankedDecks(
   for (const list of lists) {
     const share = SHARES[list];
     const ranked = rows
-      .filter((row) => admits(list, row.chance))
-      .map((row) => ({ ...row, final: share.fit * row.fit + share.chance * (row.chance / 100) }))
+      .filter((row) => list === "forYou" || (row.chance != null && admits(list, row.chance)))
+      .map((row) => ({ ...row, final: row.chance == null ? -1 : share.fit * row.fit + share.chance * (row.chance / 100) }))
       .sort((left, right) => (list === "forYou" ? forYouOrder(left, right) : selectivityOrder(left, right)));
     decks[list] = ranked.map((row) => row.college);
   }
@@ -392,10 +398,10 @@ export function searchColleges(
   userScore: number,
   home: string,
 ): SearchHit[] {
-  const needle = query.trim().toLowerCase();
+  const needle = (collegeSearchAlias(query) ?? query).trim().toLowerCase();
   if (!needle) return [];
   return catalog
-    .filter((college) => acceptanceFits(college.acceptancePercent, filters.acceptance) && (college.name.toLowerCase().includes(needle) || college.city.toLowerCase().includes(needle)))
+    .filter((college) => college.name.toLowerCase().includes(needle) || college.city.toLowerCase().includes(needle))
     .map((college) => {
       const chance = admissionChance(college.acceptancePercent, userScore);
       if (chance == null) return { college, percent: null };
@@ -504,12 +510,15 @@ function collegeId(college: CatalogCollege): string {
 }
 
 function forYouOrder(
-  left: { final: number; fit: number; chance: number; tuition: number | null; college: CatalogCollege },
-  right: { final: number; fit: number; chance: number; tuition: number | null; college: CatalogCollege },
+  left: { final: number; fit: number; chance: number | null; tuition: number | null; college: CatalogCollege },
+  right: { final: number; fit: number; chance: number | null; tuition: number | null; college: CatalogCollege },
 ): number {
+  const leftAcademics = [left.college.averageSat, left.college.averageAct, left.college.averageGpa].filter((value) => value != null).length;
+  const rightAcademics = [right.college.averageSat, right.college.averageAct, right.college.averageGpa].filter((value) => value != null).length;
+  if (Boolean(leftAcademics) !== Boolean(rightAcademics)) return rightAcademics - leftAcademics;
   if (left.final !== right.final) return right.final - left.final;
   if (left.fit !== right.fit) return right.fit - left.fit;
-  if (left.chance !== right.chance) return right.chance - left.chance;
+  if (left.chance !== right.chance) return (right.chance ?? -1) - (left.chance ?? -1);
   const leftCost = left.tuition ?? Number.POSITIVE_INFINITY;
   const rightCost = right.tuition ?? Number.POSITIVE_INFINITY;
   if (leftCost !== rightCost) return leftCost - rightCost;
@@ -519,8 +528,8 @@ function forYouOrder(
 }
 
 function selectivityOrder(
-  left: { final: number; fit: number; chance: number; tuition: number | null; college: CatalogCollege },
-  right: { final: number; fit: number; chance: number; tuition: number | null; college: CatalogCollege },
+  left: { final: number; fit: number; chance: number | null; tuition: number | null; college: CatalogCollege },
+  right: { final: number; fit: number; chance: number | null; tuition: number | null; college: CatalogCollege },
 ): number {
   const leftRate = left.college.acceptancePercent;
   const rightRate = right.college.acceptancePercent;

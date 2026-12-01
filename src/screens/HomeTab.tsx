@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronRight, Lock, Settings, X } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowLeft, ClipboardCheck, GraduationCap, Lock, Mail, Settings, TrendingUp, Users, X } from "lucide-react";
 import { ActionButton, Questy } from "@/components/ui";
+import { PlayerCard } from "@/components/PlayerCard";
+import { playerCardFinishFor } from "@/lib/playerCardFinish";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 import { saveHomeProfile } from "@/lib/account";
 import { HIGH_SCHOOLS, MAJORS } from "@/onboarding/data";
@@ -9,6 +11,7 @@ import type { ClassSlot, ExamScore, ImprovementSeries, Letter, Profile } from "@
 import { nextTier, tierFor, RANK_TIERS } from "@/lib/rank";
 import { activityScores, displayedScores, gradeName, isSenior, recomputeScores } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
+import "./home.css";
 
 type Tab = "home" | "dream" | "questy" | "discover" | "update";
 type Sheet =
@@ -42,6 +45,7 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
   const photoRef = useRef<HTMLInputElement>(null);
   const scores = displayedScores(profile);
   const tier = tierFor(scores.overall);
+  const rankFinish = playerCardFinishFor(scores.overall);
   const senior = isSenior(profile.grade);
   const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(" ") || profile.name;
 
@@ -104,106 +108,60 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
     );
   }
 
-  const metrics: Metric[] = senior
-    ? ["academics", "testing", "activities", "essay", "letters", "improvement"]
-    : ["academics", "testing", "activities", "letters", "improvement", "essay"];
+  const metrics: Metric[] = ["academics", "testing", "activities", "letters", "improvement", "essay"];
 
   return (
-    <div>
-      <header className="mb-6 flex items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--accent-c)]">Dashboard</p>
-          <h1 className="mt-2">Hi, {(profile.firstName || fullName).trim().split(" ")[0] || "there"}</h1>
-        </div>
-        <button type="button" aria-label="Settings" onClick={() => setSheet("settings")} className="glass grid h-11 w-11 place-items-center rounded-full text-[var(--ink)]">
-          <Settings size={18} strokeWidth={1.75} />
+    <div className="sq-home" style={{ "--rank-banner-base": rankFinish.base, "--rank-banner-dark": rankFinish.dark, "--rank-banner-light": rankFinish.light } as CSSProperties}>
+      <header className="sq-home__header">
+        <h1>Hi, {(profile.firstName || fullName).trim().split(" ")[0] || "there"}</h1>
+        <button type="button" aria-label="Settings" onClick={() => setSheet("settings")} className="sq-home__settings">
+          <Settings size={25} strokeWidth={2.1} />
         </button>
       </header>
 
-      <section className="home-hero tilt relative overflow-hidden rounded-[32px] p-6 sm:p-8">
-        <div className="relative flex flex-wrap items-center gap-6">
-          <button type="button" aria-label="Choose profile photo" onClick={() => photoRef.current?.click()} className="avatar-ring grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-full text-3xl text-[var(--ink)]" style={{ fontFamily: "var(--display)" }}>
-            {profile.photo ? <img src={profile.photo} alt="" className="h-full w-full object-cover" /> : initials(fullName)}
-          </button>
-          <div className="min-w-0 flex-1">
-            <button type="button" onClick={() => setSheet("edit")} className="block truncate text-[28px] font-semibold leading-none tracking-[-0.03em] text-[var(--ink)]" style={{ fontFamily: "var(--display)" }}>
-              @{profile.username.trim() || "username"}
-            </button>
-            <button type="button" onClick={() => setSheet("rank")} className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ color: tier.color }}>
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: tier.color, boxShadow: `0 0 10px ${tier.color}` }} />
-              {tier.name}
-            </button>
-          </div>
-          <div className="ovr-dial relative grid h-[120px] w-[120px] shrink-0 place-items-center">
-            <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90">
-              <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="8" />
-              <circle cx="60" cy="60" r="52" fill="none" stroke="url(#ovrGrad)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(scores.overall / 100) * 326.7} 326.7`} className="transition-[stroke-dasharray] duration-1000" />
-              <defs>
-                <linearGradient id="ovrGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#8cc8ff" />
-                  <stop offset="100%" stopColor="#1f5bff" />
-                </linearGradient>
-              </defs>
-            </svg>
-            <div className="text-center">
-              <p className="text-[38px] font-bold leading-none tracking-[-0.05em]" style={{ fontFamily: "var(--display)" }}>{scores.overall}</p>
-              <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--ink-3)]">OVR</p>
-            </div>
-          </div>
-          <input
-            ref={photoRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(event) => savePhoto(event.target.files?.[0])}
-          />
-        </div>
-      </section>
-
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {metrics.map((id) => {
-          const locked = id === "essay" && !senior;
-          const value = metricValue(id, scores);
-          const numeric = typeof value === "number" ? value : Number(value);
-          return (
-            <button
-              key={id}
-              type="button"
-              disabled={locked}
-              onClick={() => {
-                if (!locked) setMetric(id);
-              }}
-              className={cn("metric-tile card text-left", locked && "opacity-70")}
-            >
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-3)]">{metricLabel(id)}</p>
-              {locked ? (
-                <>
-                  <Lock className="mt-3 text-[var(--ink-3)]" size={18} />
-                  <p className="mt-2 text-[12.5px] text-[var(--ink-3)]">Unlocks in senior year.</p>
-                </>
-              ) : (
-                <>
-                  <p className="mt-2 text-[40px] font-bold leading-none tracking-[-0.05em]" style={{ fontFamily: "var(--display)" }}>{value}</p>
-                  {Number.isFinite(numeric) ? (
-                    <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[0.08]">
-                      <div className="progress-fill h-full rounded-full" style={{ width: `${Math.max(3, Math.min(100, numeric))}%` }} />
-                    </div>
-                  ) : null}
-                </>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mt-4 flex flex-col gap-3">
-        <DetailCard kicker="MAJOR" title={profile.major || "—"} onClick={() => setSheet("major")} />
-        <DetailCard kicker="RANK" title={tier.name} onClick={() => setSheet("rank")} />
-        <DetailCard
-          kicker={gradeName(profile.grade).toUpperCase() || "UNKNOWN"}
-          title={profile.school.trim() || "Complete Profile"}
-          onClick={() => setSheet("school")}
+      <div className="sq-home__grid">
+        <PlayerCard
+          name={fullName}
+          username={profile.username}
+          photo={profile.photo}
+          year={gradeName(profile.grade)}
+          ovr={scores.overall}
+          onPhoto={() => photoRef.current?.click()}
+          onProfile={() => setSheet("edit")}
+          onRank={() => setSheet("rank")}
+          onYear={() => setSheet("school")}
         />
+        <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(event) => savePhoto(event.target.files?.[0])} />
+
+        <div className="sq-home__right">
+          <section className="sq-metrics" aria-labelledby="sq-metrics-title">
+            <h2 id="sq-metrics-title" className="sq-metrics__banner">My Metrics</h2>
+            <div className="sq-metrics__rows">
+              {metrics.map((id) => {
+                const locked = id === "essay" && !senior;
+                const value = metricValue(id, scores);
+                const Icon = metricIcon(id);
+                return (
+                  <button key={id} type="button" disabled={locked} onClick={() => setMetric(id)} className="sq-metrics__row">
+                    <span className="sq-metrics__icon"><Icon size={24} strokeWidth={1.9} /></span>
+                    <span className="sq-metrics__label">{metricLabel(id)}</span>
+                    {locked ? <span className="sq-metrics__locked">Unlocks in senior year.</span> : (
+                      <span className="sq-metrics__bar" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, Number(value) || 0))}%` }} /></span>
+                    )}
+                    <span className="sq-metrics__value">{locked ? <Lock size={20} aria-label="Locked" /> : value}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="sq-summary" aria-label="Profile summary">
+            <button type="button" onClick={() => setSheet("major")}><span>Major</span><strong>{profile.major || "—"}</strong></button>
+            <button type="button" onClick={() => setSheet("rank")}><span>Rank</span><strong>{tier.name}</strong></button>
+            <button type="button" onClick={() => setSheet("school")}><span>Year</span><strong>{gradeName(profile.grade) || "—"}</strong></button>
+            <button type="button" onClick={() => setSheet("rank")}><span>OVR</span><strong>{scores.overall}</strong></button>
+          </section>
+        </div>
       </div>
 
       {metric ? (
@@ -234,6 +192,15 @@ function scoreColor(_value: number) {
 function metricLabel(metric: Metric) {
   if (metric === "letters") return "Rec Letters";
   return metric[0].toUpperCase() + metric.slice(1);
+}
+
+function metricIcon(metric: Metric) {
+  if (metric === "academics") return GraduationCap;
+  if (metric === "testing") return ClipboardCheck;
+  if (metric === "activities") return Users;
+  if (metric === "letters") return Mail;
+  if (metric === "improvement") return TrendingUp;
+  return Lock;
 }
 
 function metricValue(metric: Metric, scores: ReturnType<typeof displayedScores>) {
@@ -288,20 +255,6 @@ function Subscreen({ title, onBack, children }: { title: string; onBack: () => v
       </div>
       {children}
     </div>
-  );
-}
-
-function DetailCard({ kicker, title, onClick }: { kicker: string; title: string; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="card group flex items-center justify-between px-5 py-4 text-left">
-      <span>
-        <span className="block text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-c)]">{kicker}</span>
-        <span className="mt-1 block text-[18px] font-medium tracking-[-0.01em] text-[var(--ink)]">{title}</span>
-      </span>
-      <span className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.06] text-[var(--ink-3)] transition group-hover:translate-x-0.5 group-hover:text-[var(--ink)]">
-        <ChevronRight size={18} />
-      </span>
-    </button>
   );
 }
 

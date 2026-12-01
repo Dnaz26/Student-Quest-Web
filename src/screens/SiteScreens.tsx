@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Home, Landmark, Plus, Search, Star, Users } from "lucide-react";
+import { Home, Landmark, Maximize2, Minimize2, Plus, Search, Star, Users } from "lucide-react";
 import { HomeTab } from "@/screens/HomeTab";
 import { DreamSchoolsTab } from "@/screens/DreamSchoolsTab";
 import { CounselingTab } from "@/screens/CounselingTab";
@@ -49,9 +49,44 @@ export function SiteScreen() {
   const [homeSheet, setHomeSheet] = useState(false);
   const [dreamSheet, setDreamSheet] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const { profile } = useOnboarding();
   useDreamSchoolSync();
   const sheetOpen = homeSheet || dreamSheet;
+
+  function toggleFocusMode() {
+    if (focusMode) {
+      setFocusMode(false);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+      return;
+    }
+    setFocusMode(true);
+    const request = document.documentElement.requestFullscreen?.();
+    void request?.catch(() => {});
+  }
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) setFocusMode(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      const typing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      if (typing || event.repeat) return;
+      if (event.key.toLowerCase() === "f" && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && window.matchMedia("(min-width: 768px)").matches) {
+        event.preventDefault();
+        toggleFocusMode();
+      } else if (event.key === "Escape" && focusMode && !document.querySelector('[role="dialog"]')) {
+        toggleFocusMode();
+      }
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [focusMode]);
 
   const commands = useMemo<CommandItem<Tab>[]>(
     () =>
@@ -81,15 +116,18 @@ export function SiteScreen() {
       <QuestyWatch />
 
       {/* Desktop: left glass side panel */}
-      <aside className="side-panel fixed inset-y-3 left-3 z-30 hidden w-[256px] flex-col rounded-[28px] p-4 md:flex" aria-label="StudentQuest">
+      <aside className={cn("side-panel fixed inset-y-3 left-3 z-30 hidden w-[256px] flex-col rounded-[28px] p-4", !focusMode && "md:flex", tab === "home" && "sq-home-sidebar")} aria-label="StudentQuest">
         <div className="flex items-center gap-3 px-2 pb-6 pt-2">
           <span className="agent-orb relative grid h-10 w-10 place-items-center rounded-[14px]">
             <img src="/questy.png" alt="" className="w-7" />
           </span>
-          <div className="leading-tight">
+          <div className="min-w-0 flex-1 leading-tight">
             <p className="text-[17px] font-semibold tracking-[-0.02em]" style={{ fontFamily: "var(--display)" }}>StudentQuest</p>
             <p className="text-[11px] text-[var(--ink-3)]">College, planned</p>
           </div>
+          <button type="button" onClick={toggleFocusMode} aria-label="Enter focus mode" title="Focus mode (Shift+F)" className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-white/15 text-[var(--ink-2)] transition hover:border-blue-400 hover:bg-blue-500/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300">
+            <Maximize2 size={16} />
+          </button>
         </div>
 
         <button type="button" onClick={() => setCommandOpen(true)} className="side-search mb-5 flex h-11 items-center gap-2.5 rounded-[14px] px-3 text-[13px] text-[var(--ink-3)]">
@@ -120,7 +158,7 @@ export function SiteScreen() {
           })}
         </nav>
 
-        <div className="mt-auto">
+        {tab === "home" ? null : <div className="mt-auto">
           <button type="button" onClick={() => go("questy")} className="side-card w-full rounded-[20px] p-4 text-left">
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent-c)]">Your OVR</p>
             <div className="mt-1 flex items-end justify-between">
@@ -131,13 +169,20 @@ export function SiteScreen() {
               <div className="progress-fill h-full rounded-full" style={{ width: `${scores.overall}%` }} />
             </div>
           </button>
-        </div>
+        </div>}
       </aside>
+
+      {focusMode ? (
+        <button type="button" onClick={toggleFocusMode} aria-label="Exit focus mode" title="Exit focus mode (Shift+F or Escape)" className="fixed left-4 top-4 z-50 grid h-11 w-11 place-items-center rounded-md border border-blue-300/60 bg-[#0b1c4a]/95 text-white shadow-[0_0_18px_rgba(47,107,255,.45)] transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300">
+          <Minimize2 size={19} />
+        </button>
+      ) : null}
 
       <main
         className={cn(
-          "mx-auto w-full px-5 pt-8 md:pl-[292px] md:pr-8",
-          tab === "home" || tab === "dream" ? "md:max-w-[1100px]" : "md:max-w-[1440px]",
+          "mx-auto w-full px-5 pt-8 md:pr-8",
+          focusMode ? "md:pl-[76px] md:max-w-none" : "md:pl-[292px]",
+          !focusMode && (tab === "home" ? "md:max-w-[1720px]" : tab === "dream" ? "md:max-w-[1100px]" : "md:max-w-[1440px]"),
           sheetOpen ? "pb-10" : "pb-36 md:pb-12",
         )}
       >

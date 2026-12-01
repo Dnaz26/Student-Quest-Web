@@ -12,6 +12,8 @@ export function useCollegeSearch(query: string, limit = 8): { rows: CollegeSugge
       setSettledQuery("");
       return undefined;
     }
+    setRows([]);
+    setSettledQuery("");
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void searchColleges(trimmed, controller.signal, limit)

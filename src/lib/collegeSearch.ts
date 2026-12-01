@@ -7,8 +7,10 @@ export type CollegeSuggestion = {
 };
 
 export type CatalogCollege = {
+  id?: string;
   name: string;
   domain: string | null;
+  logoUrl?: string | null;
   acceptancePercent: number | null;
   averageSat: number | null;
   averageAct: number | null;
@@ -23,15 +25,7 @@ export type CatalogCollege = {
   netCost?: number | null;
 };
 
-const COLLEGE_DATA_URL = "https://api.collegedata.fyi/rest/v1";
 const STUDENTQUEST_URL = "https://zxqvhyqvcwwgavxabrog.supabase.co";
-
-function collegeDataKey(): string {
-  const key = import.meta.env.VITE_COLLEGEDATA_ANON_KEY?.trim() ?? "";
-  const url = import.meta.env.VITE_COLLEGEDATA_URL?.trim() || COLLEGE_DATA_URL;
-  if (!key || url !== COLLEGE_DATA_URL) throw new Error("college data");
-  return key;
-}
 
 function studentQuestKey(): string {
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? "";
@@ -66,12 +60,52 @@ export function googleFavicon(domain: string): string {
   return url.toString();
 }
 
+export function collegeLogo(domain: string): string {
+  return `https://icon.horse/icon/${encodeURIComponent(domain)}/256?fallback=404`;
+}
+
+const VERIFIED_SCHOOL_LOGOS: Record<string, string> = {
+  "princeton.edu": "https://commons.wikimedia.org/wiki/Special:FilePath/Princeton_seal.svg",
+  "harvard.edu": "https://commons.wikimedia.org/wiki/Special:FilePath/Harvard_University_coat_of_arms.svg",
+  "miami.edu": "https://commons.wikimedia.org/wiki/Special:FilePath/University_of_Miami_logo.svg",
+  "bethel.edu": "https://www.bethel.edu/marketing/images/logos/bethel-logo-horizontal-reverse-color.png",
+  "uaccm.edu": "https://www.uaccm.edu/images/logo.png",
+};
+
+export function schoolLogoSources(domain: string | null, suppliedUrl?: string | null): string[] {
+  if (!domain) return suppliedUrl ? [suppliedUrl] : [];
+  return [
+    suppliedUrl,
+    VERIFIED_SCHOOL_LOGOS[domain],
+    collegeLogo(domain),
+    `https://logoapi.sh/icon/${encodeURIComponent(domain)}?fallback=404`,
+    `https://${domain}/apple-touch-icon.png`,
+    `https://${domain}/favicon.ico`,
+  ].filter((url): url is string => Boolean(url));
+}
+
+const MISSING_SCHOOL_DOMAINS: Record<string, string> = {
+  "Rabbinical Seminary of America-Ma'yan HaTorah": "rsaoffice.org",
+  "Purdue University - Westgate Academy": "westgate-academy.com",
+  "Leston College -": "bellezapr.com",
+  "Academy Di Capelli -": "academydicapelli.com",
+  "Pure Aesthetics Natural Skincare School -  Arizona Holistic Institute": "pureaesthetics.edu",
+  "Phipps Academy of Barbering - Bradley": "phippsacademy.com",
+};
+
+export function collegeDomain(name: string, website: string | null | undefined, domain: string | null | undefined): string | null {
+  return cleanDomain(website) ?? cleanDomain(domain) ??
+    (name.startsWith("NUC University - CCU -") ? "columbiacentral.edu" : MISSING_SCHOOL_DOMAINS[name] ?? null);
+}
+
 function escapeFilter(value: string): string {
   return value.replace(/[%*,().]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 const SEARCH_ALIASES: Record<string, string> = {
   mit: "Massachusetts Institute of Technology",
+  umiami: "University of Miami",
+  "u miami": "University of Miami",
   michigan: "University of Michigan-Ann Arbor",
   umich: "University of Michigan-Ann Arbor",
   "u of m": "University of Michigan-Ann Arbor",
@@ -87,19 +121,22 @@ const SEARCH_ALIASES: Record<string, string> = {
   caltech: "California Institute of Technology",
 };
 
+export function collegeSearchAlias(query: string): string | null {
+  return SEARCH_ALIASES[query.trim().toLowerCase()] ?? null;
+}
+
 async function fetchCollegeRows(needle: string, cap: number, signal: AbortSignal): Promise<CollegeSuggestion[]> {
-  const key = collegeDataKey();
-  const url = new URL(`${COLLEGE_DATA_URL}/institution_directory`);
-  url.searchParams.set("select", "school_id,school_name,city,state,website_url");
-  url.searchParams.set("school_name", `ilike.*${needle}*`);
-  url.searchParams.set("order", "school_name.asc");
+  const key = studentQuestKey();
+  const url = new URL(`${STUDENTQUEST_URL}/rest/v1/colleges`);
+  url.searchParams.set("select", "id,name,city,state,domain,school_url");
+  url.searchParams.set("name", `ilike.*${needle}*`);
+  url.searchParams.set("order", "name.asc");
   url.searchParams.set("limit", String(cap));
   const response = await fetch(url, {
     signal,
     headers: {
       apikey: key,
       Authorization: `Bearer ${key}`,
-      "X-CollegeData-Client": "StudentQuest",
       Accept: "application/json",
     },
   });
@@ -107,11 +144,11 @@ async function fetchCollegeRows(needle: string, cap: number, signal: AbortSignal
   const rows = (await response.json()) as Record<string, unknown>[];
   return rows
     .map((row) => ({
-      id: text(row.school_id),
-      name: text(row.school_name),
+      id: String(row.id ?? ""),
+      name: text(row.name),
       city: text(row.city),
       state: text(row.state),
-      domain: cleanDomain(text(row.website_url)),
+      domain: collegeDomain(text(row.name), text(row.school_url), text(row.domain)),
     }))
     .filter((row) => row.id && row.name);
 }
@@ -195,56 +232,39 @@ export async function lookupCatalogCollege(name: string, signal?: AbortSignal): 
 }
 
 const DISCOVER_SELECT =
-  "name,school_url,city,state,acceptance_rate,scorecard_admission_rate,sat_average,average_sat,act_average,average_act,average_gpa,tuition_in_state,tuition_out_of_state,estimated_total_cost,student_size,undergraduate_population,campus_setting,public_private";
+  "id,name,domain,logo_url,school_url,city,state,acceptance_rate,scorecard_admission_rate,sat_average,average_sat,act_average,average_act,average_gpa,tuition_in_state,tuition_out_of_state,estimated_total_cost,student_size,undergraduate_population,campus_setting,public_private";
 
 let discoverCatalogCache: CatalogCollege[] | null = null;
 
 export async function loadDiscoverCatalog(signal?: AbortSignal): Promise<CatalogCollege[]> {
   if (discoverCatalogCache) return discoverCatalogCache;
-  const [selective, large] = await Promise.all([
-    fetchCollegePage("acceptance_rate.asc.nullslast", 800, signal),
-    fetchCollegePage("student_size.desc.nullslast", 800, signal),
-  ]);
-  const seen = new Set<string>();
-  const merged: CatalogCollege[] = [];
-  for (const college of [...selective, ...large]) {
-    const key = college.name.trim().toLowerCase();
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    merged.push(college);
+  const pageSize = 1000;
+  const catalog: CatalogCollege[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await fetchCollegePage(offset, pageSize, signal);
+    catalog.push(...page);
+    if (page.length < pageSize) break;
   }
-  discoverCatalogCache = merged;
-  return merged;
+  discoverCatalogCache = catalog;
+  return catalog;
 }
 
-async function fetchCollegePage(order: string, limit: number, signal?: AbortSignal): Promise<CatalogCollege[]> {
-  const first = await requestCollegePage(order, limit, signal);
-  if (first.ok) return first.rows;
-  if (!order.includes("nullslast")) throw new Error("catalog");
-  const second = await requestCollegePage(order.replace(".nullslast", ""), limit, signal);
-  if (!second.ok) throw new Error("catalog");
-  return second.rows;
-}
-
-async function requestCollegePage(
-  order: string,
-  limit: number,
-  signal?: AbortSignal,
-): Promise<{ ok: boolean; rows: CatalogCollege[] }> {
+async function fetchCollegePage(offset: number, limit: number, signal?: AbortSignal): Promise<CatalogCollege[]> {
   const key = studentQuestKey();
   const url = new URL(`${STUDENTQUEST_URL}/rest/v1/colleges`);
   url.searchParams.set("select", DISCOVER_SELECT);
-  url.searchParams.set("order", order);
+  url.searchParams.set("order", "id.asc");
   url.searchParams.set("limit", String(limit));
+  url.searchParams.set("offset", String(offset));
   const response = await fetchCatalog(url, signal, {
     apikey: key,
     Authorization: `Bearer ${key}`,
     Accept: "application/json",
   });
-  if (!response.ok) return { ok: false, rows: [] };
+  if (!response.ok) throw new Error(`catalog ${response.status}`);
   const rows = (await response.json()) as Record<string, unknown>[];
-  if (!Array.isArray(rows)) return { ok: false, rows: [] };
-  return { ok: true, rows: rows.map((row) => catalogCollege(row, text(row.name))).filter((college) => college.name) };
+  if (!Array.isArray(rows)) throw new Error("catalog response");
+  return rows.map((row) => catalogCollege(row, text(row.name))).filter((college) => college.name);
 }
 
 export async function listChanceColleges(signal?: AbortSignal): Promise<CatalogCollege[]> {
@@ -271,11 +291,13 @@ function catalogCollege(row: Record<string, unknown>, fallbackName: string): Cat
   const sat = finite(row.sat_average) ?? finite(row.average_sat);
   const act = finite(row.act_average) ?? finite(row.average_act);
   const gpa = finite(row.average_gpa);
-  const tuition = finite(row.tuition_out_of_state) ?? finite(row.tuition_in_state) ?? finite(row.estimated_total_cost);
+  const tuition = finite(row.tuition_out_of_state) ?? finite(row.tuition_in_state);
   const enrollment = finite(row.student_size) ?? finite(row.undergraduate_population);
   return {
+    id: row.id == null ? undefined : String(row.id),
     name: text(row.name) || fallbackName,
-    domain: cleanDomain(text(row.school_url)),
+    domain: collegeDomain(text(row.name) || fallbackName, text(row.school_url), text(row.domain)),
+    logoUrl: text(row.logo_url) || null,
     acceptancePercent: acceptancePercent(row),
     averageSat: sat && sat > 0 ? Math.round(sat) : null,
     averageAct: act && act > 0 ? Math.round(act) : null,

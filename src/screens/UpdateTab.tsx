@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNod
 import {
   BookOpen,
   Calculator,
+  Check,
   ChevronLeft,
   Dumbbell,
   FlaskConical,
@@ -28,7 +29,6 @@ import {
   clampScore,
   essayFallback,
   essayScreenScore,
-  greetingLine,
   metricsOf,
   previewCount,
   recommenderScore,
@@ -53,6 +53,7 @@ import type {
   SavedScores,
 } from "@/onboarding/types";
 import { cn } from "@/lib/utils";
+import "@/screens/metrics.css";
 
 type Category = "Academics" | "Testing" | "Activities" | "Essays" | "Rec Letters";
 
@@ -170,9 +171,6 @@ export function UpdateTab({ setTab }: { setTab: (tab: "questy") => void }) {
     { id: "Essays", score: clampScore(scores.essay) },
     { id: "Rec Letters", score: clampScore(scores.recommendations) },
   ];
-  const onTrack = pillars.filter((item) => item.score >= 90).length;
-  const inProgress = pillars.filter((item) => item.score >= 65 && item.score < 90).length;
-  const notStarted = pillars.filter((item) => item.score < 65).length;
 
   function commit(patch: Partial<Profile>) {
     const current = profileRef.current;
@@ -197,7 +195,7 @@ export function UpdateTab({ setTab }: { setTab: (tab: "questy") => void }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[980px]">
+    <div className={cn("mx-auto w-full", category ? "max-w-[980px]" : "max-w-[1320px]")}>
       {banner ? (
         <div className="glass log-in mb-4 flex items-start gap-3 rounded-[20px] px-4 py-3.5">
           <span className="agent-orb relative mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full"><Questy size={20} bounce={false} /></span>
@@ -221,13 +219,7 @@ export function UpdateTab({ setTab }: { setTab: (tab: "questy") => void }) {
           profile={profile}
           overall={clampScore(scores.overall)}
           pillars={pillars}
-          counts={[
-            ["#3dde8a", "On Track", onTrack],
-            ["#f5c451", "In Progress", inProgress],
-            ["#ff5d73", "Not Started", notStarted],
-          ]}
           onOpen={openCategory}
-          onQuesty={() => setTab("questy")}
           locked={!premium}
         />
       )}
@@ -243,101 +235,83 @@ const PILLAR_TIP: Record<Category, string> = {
   "Rec Letters": "Line up a teacher who has seen you at your best.",
 };
 
-function statusOf(score: number): { label: string; tone: string } {
-  if (score >= 90) return { label: "On track", tone: "#3dde8a" };
-  if (score >= 65) return { label: "In progress", tone: "#f5c451" };
-  return { label: "Not started", tone: "#ff7a8a" };
+type MetricStatus = "complete" | "progress" | "not-started";
+
+function statusOf(score: number): { kind: MetricStatus; label: string } {
+  if (score >= 90) return { kind: "complete", label: "Complete" };
+  if (score >= 65) return { kind: "progress", label: "In progress" };
+  return { kind: "not-started", label: "Not started" };
+}
+
+function StatusMark({ kind }: { kind: MetricStatus }) {
+  return <span className={cn("metric-status-mark", `metric-status-mark--${kind}`)} aria-hidden="true">{kind === "complete" ? <Check size={13} strokeWidth={3} /> : null}</span>;
 }
 
 function Hub({
   profile,
   overall,
   pillars,
-  counts,
   onOpen,
-  onQuesty,
   locked,
 }: {
   profile: Profile;
   overall: number;
   pillars: { id: Category; score: number }[];
-  counts: [string, string, number][];
   onOpen: (item: Category) => void;
-  onQuesty: () => void;
   locked: boolean;
 }) {
   const tier = tierFor(overall);
-  // Questy's read: the weakest pillar is the highest-leverage move (Essays only once it opens).
-  const ranked = [...pillars].filter((item) => item.id !== "Essays" || item.score > 0).sort((a, b) => a.score - b.score);
-  const weakest = ranked[0] ?? pillars[0];
+  const complete = pillars.filter((item) => statusOf(item.score).kind === "complete").length;
   return (
-    <div>
-      <header>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--accent-c)]">Metrics</p>
-        <h1 className="mt-2">{greetingLine(profile)}</h1>
+    <div className="metric-overview">
+      <header className="metric-overview__header">
+        <div>
+          <p className="metric-overview__eyebrow">Your profile</p>
+          <h1>Metrics</h1>
+          <p className="metric-overview__subtitle">Keep your college profile up to date.</p>
+        </div>
+        <div className="metric-overview__ovr" aria-label={`${overall} OVR, ${tier.name} rank`}>
+          <strong>{overall}</strong><span>OVR</span><i aria-hidden="true" /><b style={{ color: tier.color }}>{tier.name}</b>
+        </div>
       </header>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <section className="home-hero tilt relative overflow-hidden rounded-[30px] p-6">
-          <div className="relative flex items-center gap-6">
-            <OvrRing value={overall} />
-            <div className="min-w-0 flex-1">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[var(--ink-3)]">Student OVR</p>
-              <p className="mt-1 text-[22px] font-semibold tracking-[-0.02em]" style={{ fontFamily: "var(--display)", color: tier.color }}>
-                {tier.name}
-              </p>
-              <div className="mt-4 flex h-1.5 gap-1 overflow-hidden rounded-full">
-                {pillars.map((item) => (
-                  <span key={item.id} className="flex-1 rounded-full bg-white/[0.07]">
-                    <span className="block h-full rounded-full bg-[var(--accent-c)]" style={{ width: `${item.score}%`, opacity: 0.35 + item.score / 160 }} />
-                  </span>
-                ))}
-              </div>
-              <p className="mt-3 text-[12.5px] text-[var(--ink-3)]">
-                {counts.map(([, label, count]) => `${count} ${label.toLowerCase()}`).join(" · ")}
-              </p>
+      <section className="metric-journey" aria-labelledby="metric-journey-title">
+        <div className="metric-journey__content">
+          <div className="metric-journey__head">
+            <div>
+              <h2 id="metric-journey-title">Your Profile Journey</h2>
+              <p>From first update to a complete college profile.</p>
             </div>
+            <span className="metric-journey__count">{complete} of 5 complete</span>
           </div>
-        </section>
+          <div className="metric-journey__steps" aria-label="Profile journey checkpoints">
+            {pillars.map((item, index) => {
+              const status = statusOf(item.score);
+              const linked = index > 0 && status.kind === "complete" && statusOf(pillars[index - 1].score).kind === "complete";
+              return (
+                <div key={item.id} className={cn("metric-journey__step", `metric-journey__step--${status.kind}`, linked && "metric-journey__step--linked")}>
+                  <span className="metric-journey__node">{ICONS[item.id]}</span>
+                  <span className="metric-journey__step-label">{item.id}</span>
+                  <span className="metric-journey__step-status"><StatusMark kind={status.kind} />{status.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="metric-journey__questy"><Questy size={185} bounce={false} /></div>
+      </section>
 
-        <section className="agent-brief relative overflow-hidden rounded-[30px] p-6">
-          <div className="flex items-center gap-3">
-            <span className="agent-orb relative grid h-11 w-11 shrink-0 place-items-center rounded-full">
-              <Questy size={30} bounce={false} />
-            </span>
-            <div className="leading-tight">
-              <p className="text-[14px] font-semibold">Questy&apos;s read</p>
-              <p className="flex items-center gap-1.5 text-[11.5px] text-[var(--ink-3)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-c)] shadow-[0_0_8px_var(--accent-c)]" />
-                Updated from your latest numbers
-              </p>
-            </div>
-          </div>
-          <p className="mt-4 text-[17px] leading-snug tracking-[-0.01em]" style={{ fontFamily: "var(--display)" }}>
-            <span className="text-[var(--accent-c)]">{weakest.id}</span> is holding your OVR back at {weakest.score}. {PILLAR_TIP[weakest.id]}
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <button type="button" onClick={() => onOpen(weakest.id)} className="btn btn-blue h-11 w-auto px-5 text-[14px]">
-              {locked ? <Lock size={14} className="mr-1.5" /> : null}Fix {weakest.id} now
-            </button>
-            <button type="button" onClick={onQuesty} className="btn btn-white h-11 w-auto px-5 text-[14px]">
-              Ask Questy for a plan
-            </button>
-          </div>
-        </section>
-      </div>
-
-      <div className="mt-10 mb-4 flex items-end justify-between">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.22em] text-[var(--ink-3)]">Five pillars</h2>
+      <div className="metric-overview__section-head">
+        <h2>Your metrics</h2>
         {locked ? (
-          <button type="button" onClick={() => openPaywall("Update your metrics with Premium.")} className="flex items-center gap-1.5 text-[12.5px] text-[var(--accent-c)]">
-            <Lock size={12} /> Updating is Premium
+          <button type="button" onClick={() => openPaywall("Update your metrics with Premium.")} className="metric-overview__premium">
+            <Lock size={16} /> Premium editing
           </button>
         ) : null}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="metric-overview__cards">
         {pillars.map((item) => (
-          <ScoreCard key={item.id} category={item.id} score={item.score} detail={previewCount(profile, item.id)} focus={item.id === weakest.id} locked={locked} onOpen={() => onOpen(item.id)} />
+          <ScoreCard key={item.id} category={item.id} score={item.score} detail={previewCount(profile, item.id)} onOpen={() => onOpen(item.id)} />
         ))}
       </div>
     </div>
@@ -367,27 +341,18 @@ function OvrRing({ value, size = 128 }: { value: number; size?: number }) {
   );
 }
 
-function ScoreCard({ category, score, detail, focus, locked, onOpen }: { category: Category; score: number; detail: string; focus: boolean; locked: boolean; onOpen: () => void }) {
+function ScoreCard({ category, score, detail, onOpen }: { category: Category; score: number; detail: string; onOpen: () => void }) {
   const status = statusOf(score);
+  const color = { Academics: "blue", Testing: "violet", Activities: "teal", Essays: "magenta", "Rec Letters": "amber" }[category];
   return (
-    <button type="button" onClick={onOpen} className={cn("pillar-card group text-left", focus && "pillar-focus")}>
-      <div className="flex items-center justify-between gap-3">
-        <span className="pillar-icon grid h-10 w-10 shrink-0 place-items-center rounded-[12px]">{ICONS[category]}</span>
-        <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ink-3)]">
-          {locked ? <Lock size={11} /> : <span className="h-1.5 w-1.5 rounded-full" style={{ background: status.tone }} />}
-          {locked ? "Premium" : status.label}
-        </span>
+    <button type="button" onClick={onOpen} className={cn("metric-overview__card", `metric-overview__card--${color}`)} aria-label={`${category}: ${detail}. ${status.label}`}>
+      <div className="metric-overview__card-top">
+        <span className="metric-overview__card-icon">{ICONS[category]}</span>
+        <StatusMark kind={status.kind} />
       </div>
-      <div className="mt-6 flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[16px] font-semibold tracking-[-0.01em]">{category}</p>
-          <p className="mt-0.5 truncate text-[12.5px] text-[var(--ink-3)]">{detail}</p>
-        </div>
-        <span className="pillar-num">{score}</span>
-      </div>
-      <div className="mt-4 h-[3px] overflow-hidden rounded-full bg-white/[0.06]">
-        <div className="pillar-bar h-full rounded-full transition-[width] duration-1000" style={{ width: `${Math.max(3, score)}%` }} />
-      </div>
+      <h3>{category}</h3>
+      <p>{detail}</p>
+      <span className={cn("metric-overview__card-status", `metric-overview__card-status--${status.kind}`)}><StatusMark kind={status.kind} />{status.label}</span>
     </button>
   );
 }

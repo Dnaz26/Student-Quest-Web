@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { googleFavicon, siteIcon } from "@/lib/collegeSearch";
+import { schoolLogoSources } from "@/lib/collegeSearch";
 
 export function CollegeLogo({
   domain,
@@ -10,19 +10,14 @@ export function CollegeLogo({
   large?: boolean;
   className?: string;
 }) {
-  const favicon = domain ? googleFavicon(domain) : "";
-  const [src, setSrc] = useState(favicon);
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const sources = schoolLogoSources(domain);
 
   useEffect(() => {
-    setSrc(favicon);
-    if (!large || !domain) return undefined;
-    const controller = new AbortController();
-    void siteIcon(domain, controller.signal).then((icon) => {
-      if (!controller.signal.aborted && icon) setSrc(icon);
-    });
-    return () => controller.abort();
-  }, [domain, favicon, large]);
+    setSourceIndex(0);
+  }, [domain]);
 
+  const src = sources[sourceIndex];
   if (!src) return null;
-  return <img src={src} alt="" width={large ? 160 : 28} height={large ? 160 : 28} className={className} />;
+  return <img src={src} alt="" width={large ? 160 : 28} height={large ? 160 : 28} onError={() => setSourceIndex((index) => index + 1)} className={className} />;
 }

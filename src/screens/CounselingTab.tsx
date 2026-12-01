@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, ArrowUpRight, Bell, Check, MessageCircle, Plus, X } from "lucide-react";
-import { ToolGlyph } from "@/components/ToolGlyph";
-import { ActionButton, Questy } from "@/components/ui";
+import { ArrowUp, Bell, Check, MessageCircle, Plus, X } from "lucide-react";
+import { Questy } from "@/components/ui";
 import { saveHomeProfile } from "@/lib/account";
 import { openPaywall, useIsPremium } from "@/components/Paywall";
 import { commitMetrics, describeMetrics } from "@/lib/metricCommit";
 import {
-  STARTER_PROMPTS,
   TOOLS,
   insertMention,
   loadChats,
@@ -26,11 +24,12 @@ import { askQuesty } from "@/lib/questyApi";
 import { isSmallTalk, promptQuestions, questyTurn, specificPrompt } from "@/lib/questyChat";
 import { featureFromText, featureSummary, type FeatureRun } from "@/lib/questyTools";
 import { factsFromStatement } from "@/lib/questyFacts";
-import { SUGGESTIONS, suggestionIndex } from "@/lib/questy";
+import { SUGGESTIONS } from "@/lib/questy";
 import { useOnboarding } from "@/onboarding/store";
 import type { Profile } from "@/onboarding/types";
 import { cn } from "@/lib/utils";
 import { ToolBody } from "./CounselingTools";
+import "./counseling.css";
 
 type ChatState = { chats: SavedChat[]; activeId: string | null; messages: ChatMessage[] };
 
@@ -87,7 +86,6 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
   const [chatQuery, setChatQuery] = useState("");
   const [notesOpen, setNotesOpen] = useState(false);
   const [unread, setUnread] = useState(0);
-  const [suggestion, setSuggestion] = useState(() => suggestionIndex(new Date()));
   const [notes, setNotes] = useState<QuestyNote[]>([]);
   const [openTool, setOpenTool] = useState<ToolId | null>(null);
   const [seed, setSeed] = useState<[string, string] | null>(null);
@@ -298,68 +296,94 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
     if (!needle) return true;
     return item.title.toLowerCase().includes(needle) || item.preview.toLowerCase().includes(needle);
   });
+  const today = new Date().toDateString();
+  const todayChats = visibleChats.filter((item) => new Date(item.updatedAt).toDateString() === today);
+  const earlierChats = visibleChats.filter((item) => new Date(item.updatedAt).toDateString() !== today);
+  const panelUnread = notes.filter((note) => note.unread).length;
+
+  useEffect(() => {
+    if (!notesOpen && !chatsOpen) return undefined;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setNotesOpen(false);
+        setChatsOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [notesOpen, chatsOpen]);
 
   const empty = chat.messages.length === 0 && !thinking;
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-8.5rem)] max-w-[780px] flex-col">
-      <header className="mb-5 flex items-center gap-3">
-        <span className="agent-orb relative grid h-11 w-11 shrink-0 place-items-center rounded-full">
-          <Questy size={30} bounce={false} />
-        </span>
-        <div className="min-w-0 flex-1 leading-tight">
-          <h1 className="text-[20px] tracking-[-0.02em]">Questy</h1>
-          <p className="flex items-center gap-1.5 text-[12px] text-[var(--ink-3)]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-c)] shadow-[0_0_8px_var(--accent-c)]" />
-            Counselor agent · knows your file
-          </p>
-        </div>
-        <button type="button" aria-label="Notifications" onClick={() => { markInboxRead(); setUnread(0); setNotes(readInbox()); setNotesOpen(true); }} className="icon-btn relative">
+    <div className={cn("counseling-screen", empty && "counseling-screen-empty", chatsOpen && "counseling-screen-history-open")}>
+      <header className="counseling-header">
+        <h1>COUNSELING</h1>
+        <div className="counseling-header-actions">
+        <button type="button" aria-label="Notifications" aria-expanded={notesOpen} onClick={() => { if (notesOpen) { setNotesOpen(false); return; } setNotes(readInbox()); setNotesOpen(true); setChatsOpen(false); markInboxRead(); setUnread(0); }} className="icon-btn relative">
           <Bell size={17} />
           {unread > 0 ? <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--accent-a)] px-1 text-[10px] font-semibold">{unread}</span> : null}
         </button>
-        <button type="button" aria-label="Chats" onClick={() => { setChatQuery(""); setChatsOpen(true); }} className="icon-btn">
+        <button type="button" aria-label="Chats" aria-expanded={chatsOpen} onClick={() => { setChatQuery(""); setNotesOpen(false); setChatsOpen(true); }} className="icon-btn">
           <MessageCircle size={17} />
         </button>
         <button type="button" aria-label="New chat" onClick={startNewChat} className="icon-btn">
           <Plus size={17} />
         </button>
-      </header>
-
-      <div ref={threadRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {empty ? (
-          <div className="flex flex-1 flex-col justify-center py-6">
-            <h2 className="text-[34px] leading-[1.05] tracking-[-0.035em] sm:text-[40px]">
-              What are we working on,
-              <br />
-              <span className="text-[var(--ink-3)]">{profile.name?.split(" ")[0] || "today"}?</span>
-            </h2>
-            <p className="mt-3 max-w-[460px] text-[14.5px] text-[var(--ink-2)]">
-              Odds, school lists, essays, aid, test plans. Tell me a new score and I&apos;ll update your metrics.
-            </p>
-            <div className="mt-7 grid gap-2.5 sm:grid-cols-2">
-              {STARTER_PROMPTS.slice(0, 4).map((prompt, index) => (
-                <button key={prompt} type="button" onClick={() => send(prompt)} className="starter group">
-                  <span className="kbd">{index + 1}</span>
-                  <span className="flex-1 text-left">{prompt}</span>
-                  <ArrowUpRight size={15} className="text-[var(--ink-3)] transition group-hover:text-[var(--ink)]" />
+        {notesOpen ? (
+          <section className="counseling-inbox" aria-label="Notifications inbox">
+            <div className="counseling-panel-header">
+              <Bell size={20} />
+              <h2>Notifications</h2>
+              {panelUnread > 0 ? <span className="counseling-unread-count">{panelUnread} unread</span> : null}
+              <button type="button" aria-label="Close notifications" onClick={() => setNotesOpen(false)}><X size={20} /></button>
+            </div>
+            <div className="counseling-inbox-list">
+              {notes.length === 0 ? <p className="counseling-panel-empty">Questy has not sent a notification yet.</p> : null}
+              {notes.map((note) => (
+                <button key={note.id} type="button" className={cn("counseling-notification", note.unread && "counseling-notification-unread")} onClick={() => {
+                  setNotesOpen(false);
+                  if (note.prompt) setDraft(note.prompt);
+                  if (note.tab !== "questy") setTab(note.tab);
+                }}>
+                  {note.tab === "questy" ? <span className="counseling-notification-avatar"><Questy size={42} bounce={false} /></span> : <span className="counseling-notification-avatar"><Bell size={22} /></span>}
+                  <span className="counseling-notification-copy">
+                    {note.tab === "questy" ? <span className="counseling-notification-kind">Questy check-in</span> : null}
+                    <span className="counseling-notification-title">{note.title}</span>
+                    <span className="counseling-notification-preview">{note.body}</span>
+                    <span className="counseling-notification-date">{new Date(note.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+                  </span>
+                  {note.unread ? <span className="counseling-unread-dot" aria-label="Unread" /> : null}
                 </button>
               ))}
             </div>
+          </section>
+        ) : null}
+        </div>
+      </header>
+
+      <div ref={threadRef} className="counseling-thread">
+        {empty ? (
+          <div className="counseling-welcome">
+            <span className="counseling-welcome-badge"><Questy size={190} bounce={false} /></span>
+            <h2>Ask Questy</h2>
           </div>
         ) : (
-          <div className="flex flex-col gap-6 py-2">
+          <div className="counseling-conversation">
+            <div className="counseling-conversation-title"><span className="counseling-chat-avatar"><Questy size={38} bounce={false} /></span><span>Questy</span></div>
             {chat.messages.map((message) =>
               message.role === "user" ? (
-                <p key={message.id} className="chat-user ml-auto max-w-[78%] whitespace-pre-line">
+                <p key={message.id} className="chat-user counseling-user-message whitespace-pre-line">
                   {message.text}
                 </p>
               ) : (
-                <div key={message.id} className="log-in flex items-start gap-3">
-                  <span className="agent-orb relative mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full">
-                    <Questy size={20} bounce={false} />
+                <div key={message.id} className="log-in counseling-questy-message">
+                  <span className="counseling-chat-avatar">
+                    <Questy size={38} bounce={false} />
                   </span>
-                  <div className="min-w-0 flex-1 text-[var(--ink)]">
+                  <div className="counseling-questy-content">
+                    <p className="counseling-questy-name">Questy</p>
+                    <div className="counseling-questy-bubble">
                     {message.prompt ? <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-c)]">{message.prompt.category}</p> : null}
                     <div className="chat-body">{message.text.split("\n").map((line, index) => (line.trim().startsWith("•") ? <p key={index} className="chat-bullet">{line.replace(/^\s*•\s*/, "")}</p> : line.trim() ? <p key={index}>{line}</p> : null))}</div>
                     {message.note ? (
@@ -367,14 +391,15 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
                         <Check size={13} /> {message.note}
                       </p>
                     ) : null}
+                    </div>
                   </div>
                 </div>
               ),
             )}
             {thinking ? (
-              <div className="flex items-start gap-3">
-                <span className="agent-orb relative mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full">
-                  <Questy size={20} bounce={false} />
+              <div className="counseling-questy-message">
+                <span className="counseling-chat-avatar">
+                  <Questy size={38} bounce={false} />
                 </span>
                 <div className="flex flex-col gap-1.5 pt-1 text-[13px] text-[var(--ink-3)]">
                   <span className="shimmer-text">Reading your file · checking schools · drafting advice</span>
@@ -398,9 +423,9 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
         </div>
       ) : null}
 
-      <div className="composer-wrap sticky bottom-24 mt-4 md:bottom-4">
+      <div className="counseling-bottom">
         <form
-          className="composer flex items-center gap-2 rounded-[22px] px-2"
+          className="composer counseling-composer"
           onSubmit={(event) => {
             event.preventDefault();
             send(draft);
@@ -411,21 +436,14 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
             aria-label="Ask Questy anything"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (!draft && empty && /^[1-4]$/.test(event.key)) {
-                event.preventDefault();
-                const prompt = STARTER_PROMPTS[Number(event.key) - 1];
-                if (prompt) send(prompt);
-              }
-            }}
-            placeholder={premium ? "Ask anything college — or tell me a new score…" : "Ask anything about college…"}
-            className="h-14 w-full bg-transparent pl-3 text-[15px] outline-none placeholder:text-[var(--ink-3)]"
+            placeholder={empty ? "Ask anything about college…" : "Ask a follow-up…"}
+            className="counseling-input"
           />
-          <button type="submit" aria-label="Send" disabled={!draft.trim() || thinking} className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-[14px] transition", draft.trim() && !thinking ? "bg-[var(--accent-a)] text-white shadow-[0_8px_24px_-8px_var(--accent-a)]" : "text-[var(--ink-3)]")}>
-            <ArrowUp size={17} />
+          <button type="submit" aria-label="Send" disabled={!draft.trim() || thinking} className="counseling-send">
+            <ArrowUp size={24} />
           </button>
         </form>
-        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="counseling-tools">
           {TOOLS.map((tool) => (
             <button
               key={tool.id}
@@ -439,86 +457,43 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
               {tool.label}
             </button>
           ))}
-          {!draft.trim() ? (
-            <button type="button" onClick={() => send(SUGGESTIONS[suggestion].message)} onContextMenu={(event) => { event.preventDefault(); setSuggestion((index) => (index + 1) % SUGGESTIONS.length); }} className="tool-chip ml-auto shrink-0 text-[var(--accent-c)]">
-              {SUGGESTIONS[suggestion].title}
-            </button>
-          ) : null}
+          <button type="button" onClick={() => send(SUGGESTIONS[0].message)} className="tool-chip">Improve My OVR</button>
         </div>
       </div>
 
-      {notesOpen ? (
-        <div className="sheet-backdrop fixed inset-0 z-40 grid place-items-center px-5" onClick={() => setNotesOpen(false)}>
-          <div className="pay-card max-h-[70vh] w-full max-w-[440px] overflow-y-auto rounded-[26px] p-5" onClick={(event) => event.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[22px] font-semibold">Notifications</h2>
-              <button type="button" aria-label="Close" onClick={() => setNotesOpen(false)}><X size={18} /></button>
-            </div>
-            {notes.length === 0 ? <p className="text-[15px] font-semibold text-white/80">Questy has not sent a notification yet.</p> : null}
-            <div className="flex flex-col gap-2">
-              {notes.map((note) => (
-                <button
-                  key={note.id}
-                  type="button"
-                  onClick={() => {
-                    setNotesOpen(false);
-                    if (note.prompt) setDraft(note.prompt);
-                    if (note.tab !== "questy") setTab(note.tab);
-                  }}
-                  className="rounded-[16px] bg-white/[0.05] px-3 py-3 text-left hover:bg-white/[0.08]"
-                >
-                  <span className="block font-semibold">{note.title}</span>
-                  <span className="mt-1 block text-[14px] font-semibold text-white/80">{note.body}</span>
-                  <span className="mt-1 block text-[12px] font-bold text-white/50">{new Date(note.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
       {chatsOpen ? (
-        <div className="app-bg fixed inset-0 z-40 overflow-y-auto px-5 pb-10 pt-6 text-white">
-          <div className="mx-auto max-w-[760px]">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-[32px] font-semibold">Chats</h2>
-                <p className="text-[14px] font-semibold text-white/70">{chat.chats.length === 0 ? "Start with Questy" : `${chat.chats.length} with Questy`}</p>
-              </div>
-              <button type="button" aria-label="Close" onClick={() => setChatsOpen(false)} className="grid h-10 w-10 place-items-center"><X size={20} /></button>
-            </div>
-            <button type="button" onClick={startNewChat} className="w-full glass rounded-[18px] px-4 py-4 text-left">
-              <span className="block text-[16px] font-semibold">Start a new chat</span>
-            </button>
-            <input
-              aria-label="Search chats"
-              placeholder="Search chats"
-              value={chatQuery}
-              onChange={(event) => setChatQuery(event.target.value)}
-              className="mt-3 h-12 w-full rounded-[16px] field-plain border border-white/10 bg-white/[0.03] px-4 outline-none"
-            />
-            <div className="mt-3 flex flex-col gap-2">
-              {visibleChats.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
+        <aside className="counseling-history" aria-label="Chat history">
+          <div className="counseling-panel-header">
+            <MessageCircle size={22} /><h2>Chat history</h2>
+            <button type="button" aria-label="Close chat history" onClick={() => setChatsOpen(false)}><X size={20} /></button>
+          </div>
+          <div className="counseling-history-actions">
+            <input aria-label="Search chats" placeholder="Search chats" value={chatQuery} onChange={(event) => setChatQuery(event.target.value)} />
+            <button type="button" onClick={startNewChat}><Plus size={18} />New chat</button>
+          </div>
+          <div className="counseling-history-list">
+            {visibleChats.length === 0 ? <p className="counseling-panel-empty">{chatQuery ? "No chats match your search." : "Start a new chat with Questy."}</p> : null}
+            {([["Today", todayChats], ["Earlier", earlierChats]] as const).map(([label, items]) => items.length ? (
+              <section key={label} className="counseling-history-group">
+                <h3>{label}</h3>
+                {items.map((item) => (
+                  <button key={item.id} type="button" aria-current={item.id === chat.activeId ? "true" : undefined} onClick={() => {
                     turnToken += 1;
                     setThinking(false);
                     publish({ chats: snapshot().chats, activeId: item.id, messages: item.messages }, profileRef.current);
                     setChatsOpen(false);
                     setChatQuery("");
-                  }}
-                  className="glass rounded-[18px] px-4 py-3 text-left"
-                >
-                  <span className="block font-semibold">{item.title}</span>
-                  <span className="mt-1 block truncate text-[13px] font-semibold text-white/60">{item.preview}</span>
-                </button>
-              ))}
-            </div>
+                  }} className={cn("counseling-history-row", item.id === chat.activeId && "counseling-history-row-active")}>
+                    <span className="counseling-history-row-title">{item.title}</span>
+                    <span className="counseling-history-row-preview">{item.preview}</span>
+                  </button>
+                ))}
+              </section>
+            ) : null)}
           </div>
-        </div>
+        </aside>
       ) : null}
+      {notesOpen || chatsOpen ? <button type="button" className="counseling-panel-outside" aria-label="Close panel" onClick={() => { setNotesOpen(false); setChatsOpen(false); }} /> : null}
 
       {openTool ? (
         <div className="sheet-backdrop fixed inset-0 z-40 grid place-items-end px-4 pb-8 sm:place-items-center" onClick={() => setOpenTool(null)}>

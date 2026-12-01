@@ -6,8 +6,8 @@ import { questyTurn } from "@/lib/questyChat";
 import { compareSummary, featureFromText } from "@/lib/questyTools";
 import { parseQuestyReply } from "../../server/questyReply";
 import { ADMISSION_LABEL, admissionChance } from "@/lib/admission";
-import type { CatalogCollege } from "@/lib/collegeSearch";
-import { blankFilters, milesBetweenStates, placeMatches, rankedDecks, scoreCollege } from "@/lib/discover";
+import { collegeDomain, collegeLogo, collegeSearchAlias, type CatalogCollege } from "@/lib/collegeSearch";
+import { admissionChanceTone, blankFilters, milesBetweenStates, placeMatches, rankedDecks, scoreCollege, searchColleges as searchDiscoverColleges } from "@/lib/discover";
 import { SUGGESTIONS, metricAlert, suggestionIndex, weekOfYear, weeklyDue, weeklyPrompt, weeklyPromptIndex } from "@/lib/questy";
 import { factsFromStatement } from "@/lib/questyFacts";
 import { actToSat, activityScores, classRankPercent, testingPercentFor } from "@/lib/scoring";
@@ -40,6 +40,23 @@ function college(name: string, rate: number | null, city = "Miami", state = "FL"
     schoolType: "public",
   };
 }
+
+describe("college logos", () => {
+  it("resolves website and missing catalog domains into logo API URLs", () => {
+    expect(collegeLogo(collegeDomain("Harvard University", "https://www.harvard.edu/", null)!)).toBe("https://icon.horse/icon/harvard.edu/256?fallback=404");
+    expect(collegeDomain("NUC University - CCU - Caguas", null, null)).toBe("columbiacentral.edu");
+    expect(collegeDomain("Phipps Academy of Barbering - Bradley", null, null)).toBe("phippsacademy.com");
+  });
+});
+
+describe("college search", () => {
+  it("finds a school by its common alias even when filters are active", () => {
+    const filters = { ...blankFilters(), acceptance: "over80" as const };
+    const miami = college("University of Miami", 19);
+    expect(collegeSearchAlias("umiami")).toBe("University of Miami");
+    expect(searchDiscoverColleges([miami], "umiami", filters, 50, "FL").map((hit) => hit.college.name)).toEqual(["University of Miami"]);
+  });
+});
 
 describe("admission chance", () => {
   it.each(rows)("OVR %s at %s (%s%) is %s%", (score, _name, rate, chance) => {
@@ -89,6 +106,11 @@ describe("admission chance", () => {
 });
 
 describe("discover lists", () => {
+  it("colors admission chances at 20 and 80 percent", () => {
+    expect([0, 1, 19, 20, 79, 80, 100, null].map(admissionChanceTone)).toEqual([
+      "low", "low", "low", "mid", "mid", "high", "high", "unavailable",
+    ]);
+  });
   const catalog = [
     college("Duke", 6, "Durham", "NC"),
     college("Binghamton", 44, "Binghamton", "NY"),
@@ -110,6 +132,7 @@ describe("discover lists", () => {
     expect(decks.reach.map((item) => item.name)).toEqual(["Duke"]);
     expect(decks.target.map((item) => item.name)).toEqual(["Binghamton"]);
     expect(decks.safety.map((item) => item.name)).toEqual(["FAU", "Barry University", "Open College"]);
+    expect(decks.forYou.at(-1)?.name).toBe("Unlisted Rate");
   });
 
   it("keeps an answered preference with no college data in the fit denominator", () => {

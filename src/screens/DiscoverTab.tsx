@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { ChevronRight, Heart, MapPin, Share2, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ChevronRight, Heart, Landmark, MapPin, Share2, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { ActionButton, EstimateNote } from "@/components/ui";
 import { admissionChance } from "@/lib/admission";
-import { googleFavicon, loadDiscoverCatalog, siteIcon, type CatalogCollege } from "@/lib/collegeSearch";
+import { loadDiscoverCatalog, schoolLogoSources, type CatalogCollege } from "@/lib/collegeSearch";
 import {
   CAMPUS_LIFE,
   DISCOVER_PILLS,
   DISTANCE_ANY,
   TUITION_CAP,
   activeFilterCount,
+  admissionChanceTone,
   badgeText,
   bandForMiles,
   blankFilters,
@@ -21,7 +22,6 @@ import {
   normalizeFilters,
   rankedDecks,
   saveDiscover,
-  scoreCollege,
   searchColleges,
   searchMajors,
   stateAbbrev,
@@ -34,6 +34,7 @@ import { displayedScores } from "@/lib/scoring";
 import { useOnboarding } from "@/onboarding/store";
 import type { DiscoverFilters } from "@/onboarding/types";
 import { cn } from "@/lib/utils";
+import "@/screens/discover.css";
 
 let rememberedFunCursor = 0;
 
@@ -145,10 +146,6 @@ export function DiscoverTab() {
   }
 
   function heartSchool(target: CatalogCollege) {
-    if (pill === "Fun") {
-      setFunCursor((cursor) => cursor + 1);
-      return;
-    }
     const current = profileRef.current;
     const favorites = (current.favorites ?? []).includes(target.name) ? current.favorites : [...(current.favorites ?? []), target.name];
     const already = current.dreamSchoolRecords.some((school) => school.name.toLowerCase() === target.name.toLowerCase());
@@ -175,6 +172,7 @@ export function DiscoverTab() {
     update(patch);
     void saveDiscover({ ...current, ...patch });
     void saveDreamSchools({ ...current, ...patch }).catch(() => undefined);
+    if (pill === "Fun") setFunCursor((cursor) => cursor + 1);
   }
 
   function removeFavorite(name: string) {
@@ -205,7 +203,6 @@ export function DiscoverTab() {
     void saveDiscover({ ...current, ...patch });
   }
 
-  const score = college && list ? scoreCollege(college, filters, list, scores.overall, home) : null;
   const hits = useMemo(
     () => (catalog ? searchColleges(catalog, query, filters, scores.overall, home) : []),
     [catalog, query, filters, scores.overall, home],
@@ -213,9 +210,12 @@ export function DiscoverTab() {
   const visibleHits = hits;
 
   return (
-    <div className="mx-auto w-full max-w-[760px]">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-[32px] font-black tracking-[-0.03em]">Find Your Match</h1>
+    <div className="discover-page mx-auto w-full max-w-[880px]">
+      <header className="discover-header relative flex items-center justify-center gap-4">
+        <div className="text-center">
+          <h1 className="text-[clamp(30px,4vw,54px)] font-black tracking-[-0.045em]">Find Your Match</h1>
+          <p className="text-[var(--ink-2)]">Explore colleges and build your list.</p>
+        </div>
         <button
           type="button"
           aria-label={count > 0 ? `Filters, ${badgeText(count)} on` : "Filters"}
@@ -223,7 +223,7 @@ export function DiscoverTab() {
             setDraft(profile.filtersSaved ? normalizeFilters(profile.discoverFilters) : intake);
             setFiltersOpen(true);
           }}
-          className="relative grid h-11 w-11 place-items-center rounded-2xl bg-[rgb(14,22,52)]"
+          className="discover-filter relative grid h-11 w-11 place-items-center rounded-2xl bg-[rgb(14,22,52)]"
         >
           <SlidersHorizontal size={18} />
           {count > 0 ? (
@@ -236,7 +236,7 @@ export function DiscoverTab() {
 
       {profile.filtersSaved ? (
         <>
-          <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Discover lists">
+          <div className="discover-tabs mt-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Discover lists">
             {DISCOVER_PILLS.map((name) => (
               <button
                 key={name}
@@ -244,7 +244,7 @@ export function DiscoverTab() {
                 role="tab"
                 aria-selected={pill === name}
                 onClick={() => setPill(name)}
-                className={cn("h-10 shrink-0 rounded-full px-4 text-[14px] font-extrabold", pill === name ? "bg-[#2745c7]" : "bg-[rgb(14,22,52)] text-[#d5d8ea]")}
+                className={cn("discover-tab h-10 shrink-0 rounded-full px-4 text-[14px] font-extrabold", pill === name && "discover-tab-active")}
               >
                 {name}
               </button>
@@ -265,6 +265,11 @@ export function DiscoverTab() {
                 hits={visibleHits}
                 onQuery={setQuery}
                 onOpen={openFromSearch}
+                onAdd={heartSchool}
+                savedNames={profile.dreamSchoolRecords.map((school) => school.name.toLowerCase())}
+                full={profile.dreamSchoolRecords.length >= DREAM_SCHOOL_LIMIT}
+                loading={loading}
+                failed={failed}
               />
             ) : loading ? (
               <Empty title="Loading College Scorecard" body="Pulling the full national college catalog now." />
@@ -275,13 +280,13 @@ export function DiscoverTab() {
             ) : (
               <CardStack
                 college={college}
-                lines={score?.lines ?? []}
                 overall={scores.overall}
                 sheet={sheetCollege}
                 onOpen={() => setSheetCollege(college)}
                 onCloseSheet={() => setSheetCollege(null)}
                 onPass={() => passSchool(college)}
                 onSave={() => heartSchool(college)}
+                canSave={profile.dreamSchoolRecords.length < DREAM_SCHOOL_LIMIT}
               />
             )}
           </div>
@@ -731,213 +736,81 @@ function FilterSheet({
 
 function CardStack({
   college,
-  lines,
   overall,
   sheet,
   onOpen,
   onCloseSheet,
   onPass,
   onSave,
+  canSave,
 }: {
   college: CatalogCollege;
-  lines: string[];
   overall: number;
   sheet: CatalogCollege | null;
   onOpen: () => void;
   onCloseSheet: () => void;
   onPass: () => void;
   onSave: () => void;
+  canSave: boolean;
 }) {
   const chance = admissionChance(college.acceptancePercent, overall);
-  const published = college.acceptancePercent == null ? "—" : `${Math.round(college.acceptancePercent)}%`;
-  const fit = fitOf(chance);
-  const take = questyTake(college, overall, chance, lines);
-
-  // ← pass, → save, Enter opens details.
-  useEffect(() => {
-    if (sheet) return undefined;
-    function onKey(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-      if (event.key === "ArrowLeft") onPass();
-      else if (event.key === "ArrowRight") onSave();
-      else if (event.key === "Enter" && !(target && target.closest("button, [role=button]"))) onOpen();
-      else return;
-      event.preventDefault();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [sheet, onPass, onSave, onOpen]);
+  const chanceClass = `discover-match-${admissionChanceTone(chance)}`;
 
   return (
-    <div className="pb-28 md:pb-10">
-      <div className="relative mx-auto max-w-[620px]">
-        <SwipeCard college={college} onOpen={onOpen} onPass={onPass} onSave={onSave}>
-          <div className="relative flex items-start justify-between gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-[var(--ink-2)]">
-              <MapPin size={12} />
-              {[college.city, college.state].filter(Boolean).join(", ") || "United States"}
-            </span>
-            <span className="fit-pill" style={{ color: fit.tone, borderColor: `${fit.tone}55`, background: `${fit.tone}14` }}>
-              {fit.label}
-            </span>
-          </div>
-
-          <div className="relative mt-6 flex items-center gap-5">
-            <div className="school-halo shrink-0">
-              <SchoolMark name={college.name} domain={college.domain} />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[36px]">{college.name}</h2>
-              {college.schoolType ? <p className="mt-1.5 text-[13px] text-[var(--ink-3)]">{college.schoolType}{college.enrollment ? ` · ${college.enrollment.toLocaleString("en-US")} students` : ""}</p> : null}
-            </div>
-          </div>
-
-          <div className="relative mt-6 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-5 rounded-[22px] border border-white/10 bg-white/[0.04] p-4">
-            <ChanceDial value={chance} tone={fit.tone} />
-            <div className="min-w-0">
-              <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-c)]">
-                <img src="/questy.png" alt="" className="h-4 w-4" />
-                Questy&apos;s take
-              </p>
-              <p className="mt-1.5 text-[14.5px] leading-snug text-[var(--ink)]">{take}</p>
-            </div>
-          </div>
-
-          <dl className="relative mt-4 grid grid-cols-3 gap-2">
-            <Stat label="Acceptance" value={published} />
-            <Stat label="Avg SAT" value={college.averageSat == null ? "—" : String(college.averageSat)} />
-            <Stat label="Avg GPA" value={college.averageGpa == null ? "—" : college.averageGpa.toFixed(2)} />
+    <div className="discover-deck pb-28 md:pb-10">
+      <div className="discover-card-wrap relative mx-auto max-w-[720px]">
+        <SchoolCard college={college} onOpen={onOpen}>
+          <div className={cn("discover-match-value", chanceClass)} aria-label={chance == null ? "Admission chance unavailable" : `${chance}% estimated admission chance`}>{chance == null ? "—" : `${chance}%`}</div>
+          <div className="discover-school-mark"><SchoolMark name={college.name} domain={college.domain} logoUrl={college.logoUrl} large /></div>
+          <h2 className="discover-school-name">{college.name}</h2>
+          <p className="discover-location">{[college.city, college.state].filter(Boolean).join(", ") || "United States"}</p>
+          <dl className="discover-stats">
+            <Stat label="SAT" value={college.averageSat == null ? "Not reported" : String(college.averageSat)} />
+            <Stat label="ACT" value={college.averageAct == null ? "Not reported" : String(college.averageAct)} />
+            <Stat label="GPA" value={college.averageGpa == null ? "Not reported" : college.averageGpa.toFixed(2)} />
+            <Stat label="Annual tuition" value={college.tuition == null ? "Not reported" : money(college.tuition)} />
           </dl>
-          <div className="relative mt-4 flex items-center justify-between text-[13px] text-[var(--ink-3)]">
-            <span>{money(college.tuition)} tuition / yr</span>
-            <span className="flex items-center gap-1 text-[var(--ink-2)]">Tap for full profile <ChevronRight size={14} /></span>
-          </div>
-          {chance != null ? <EstimateNote className="relative mt-2 text-[11px] font-normal text-[var(--ink-3)]" /> : null}
-        </SwipeCard>
+          <p className="discover-open-school">View school <ChevronRight size={17} /></p>
+        </SchoolCard>
         {sheet ? <SchoolSheet college={sheet} onClose={onCloseSheet} /> : null}
       </div>
       {sheet ? null : (
-        <div className="fixed inset-x-0 bottom-24 z-20 flex items-end justify-center gap-10 md:static md:mt-8">
-          <LabeledButton label="Pass" onClick={onPass} className="swipe-btn swipe-pass">
-            <X size={24} strokeWidth={2} />
-          </LabeledButton>
-          <LabeledButton label="Add to Dream Schools" onClick={onSave} className="swipe-btn swipe-save">
-            <Heart size={24} strokeWidth={2} />
-          </LabeledButton>
+        <div className="discover-actions flex items-stretch justify-center gap-5">
+          <button type="button" onClick={onPass} className="swipe-btn swipe-pass discover-action-button">
+            <X size={30} strokeWidth={3} /><span>Pass</span>
+          </button>
+          <button type="button" onClick={onSave} disabled={!canSave} className="swipe-btn swipe-save discover-action-button disabled:cursor-not-allowed disabled:opacity-45">
+            <Heart size={28} strokeWidth={2.5} fill="currentColor" /><span>{canSave ? "Add to Dream Schools" : "Dream Schools full"}</span>
+          </button>
         </div>
       )}
     </div>
   );
 }
 
-function fitOf(chance: number | null): { label: string; tone: string } {
-  if (chance == null) return { label: "No data", tone: "#9fb3d9" };
-  if (chance >= 70) return { label: "Likely", tone: "#3dde8a" };
-  if (chance >= 35) return { label: "Target", tone: "#f5c451" };
-  return { label: "Reach", tone: "#ff7a8a" };
-}
-
-/** One sentence Questy writes for every card from the student's numbers. */
-function questyTake(college: CatalogCollege, overall: number, chance: number | null, lines: string[]): string {
-  const reasons = lines.filter(Boolean);
-  const lead = reasons.length ? `${reasons[0].replace(/\.$/, "")}. ` : "";
-  if (chance == null) return `${lead}${college.name} hasn't published an admit rate, so I can't estimate your odds yet.`;
-  if (chance >= 70) return `${lead}You're in a strong spot here — a likely school worth keeping on your list.`;
-  if (chance >= 35) return `${lead}A realistic target. Raising your OVR from ${overall} would push this into likely territory.`;
-  return `${lead}This is a reach. Pair it with targets, and focus on your weakest pillar to close the gap.`;
-}
-
-function ChanceDial({ value, tone }: { value: number | null; tone: string }) {
-  const radius = 30;
-  const circ = 2 * Math.PI * radius;
-  const dash = value == null ? 0 : circ * (value / 100);
-  return (
-    <div className="flex flex-col items-center gap-1.5">
-    <div className="relative grid h-[84px] w-[84px] place-items-center">
-      <svg viewBox="0 0 72 72" className="absolute inset-0 -rotate-90">
-        <circle cx="36" cy="36" r={radius} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="6" />
-        <circle cx="36" cy="36" r={radius} fill="none" stroke={tone} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${dash} ${circ}`} style={{ filter: `drop-shadow(0 0 6px ${tone})` }} className="transition-[stroke-dasharray] duration-700" />
-      </svg>
-      <p className="text-[22px] font-bold leading-none tracking-[-0.04em]" style={{ fontFamily: "var(--display)" }}>{value == null ? "—" : `${value}%`}</p>
-    </div>
-    <p className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[var(--ink-3)]">Your odds</p>
-    </div>
-  );
-}
-
-function SwipeCard({
+function SchoolCard({
   college,
   onOpen,
-  onPass,
-  onSave,
   children,
 }: {
   college: CatalogCollege;
   onOpen: () => void;
-  onPass: () => void;
-  onSave: () => void;
   children: ReactNode;
 }) {
-  const [x, setX] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const xRef = useRef(0);
-  const dragRef = useRef(false);
-  const moved = useRef(false);
-  useEffect(() => {
-    xRef.current = 0;
-    setX(0);
-  }, [college.name]);
-
-  function down(event: ReactPointerEvent<HTMLDivElement>) {
-    moved.current = false;
-    xRef.current = 0;
-    dragRef.current = true;
-    setDragging(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.currentTarget.dataset.start = String(event.clientX);
-  }
-  function move(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!dragRef.current) return;
-    const start = Number(event.currentTarget.dataset.start ?? event.clientX);
-    const next = event.clientX - start;
-    if (Math.abs(next) > 8) moved.current = true;
-    xRef.current = next;
-    setX(next);
-  }
-  function up() {
-    const distance = xRef.current;
-    xRef.current = 0;
-    dragRef.current = false;
-    setDragging(false);
-    setX(0);
-    if (distance >= 90) onSave();
-    else if (distance <= -90) onPass();
-  }
   return (
     <div
       role="button"
       tabIndex={0}
       aria-label={`Open ${college.name}`}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-      onPointerCancel={up}
-      onClick={() => {
-        if (!moved.current) onOpen();
-      }}
+      onClick={onOpen}
       onKeyDown={(event) => {
-        if (event.key === "Enter") onOpen();
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen();
+        }
       }}
       className="discover-card relative overflow-hidden rounded-[32px] p-6 sm:p-7"
-      style={{
-        transform: `translateX(${x}px) rotate(${x / 18}deg)`,
-        transition: dragging ? "none" : "transform 180ms ease",
-        touchAction: "none",
-      }}
     >
-      <span className="swipe-stamp swipe-stamp-save" style={{ opacity: Math.min(1, Math.max(0, (x - 20) / 70)) }}>Save</span>
-      <span className="swipe-stamp swipe-stamp-pass" style={{ opacity: Math.min(1, Math.max(0, (-x - 20) / 70)) }}>Pass</span>
       {children}
     </div>
   );
@@ -1020,7 +893,7 @@ function SchoolSheet({ college, onClose }: { college: CatalogCollege; onClose: (
       </div>
       {copied ? <p className="px-5 text-right text-[12px] font-bold text-[#8ea0ff]">Copied</p> : null}
       <div className="flex items-center gap-3 px-5 pt-2">
-        <SchoolMark name={college.name} domain={college.domain} large />
+        <SchoolMark name={college.name} domain={college.domain} logoUrl={college.logoUrl} large />
         <h2 className="text-[26px] font-semibold leading-tight tracking-[-0.03em]">{college.name}</h2>
       </div>
       <div className="mt-3 flex justify-center gap-2">
@@ -1168,11 +1041,21 @@ function SearchPane({
   hits,
   onQuery,
   onOpen,
+  onAdd,
+  savedNames,
+  full,
+  loading,
+  failed,
 }: {
   query: string;
   hits: { college: CatalogCollege; percent: number | null }[];
   onQuery: (value: string) => void;
   onOpen: (college: CatalogCollege) => void;
+  onAdd: (college: CatalogCollege) => void;
+  savedNames: string[];
+  full: boolean;
+  loading: boolean;
+  failed: boolean;
 }) {
   const trimmed = query.trim();
   return (
@@ -1184,13 +1067,13 @@ function SearchPane({
         className="w-full rounded-[18px] bg-[rgb(14,22,52)] px-4 py-4 text-[16px] font-semibold outline-none placeholder:text-[#8e93a6]"
       />
       {!trimmed ? <p className="mt-4 text-[15px] font-semibold text-[#c9d0ea]">Type a college name to see details.</p> : null}
-      {trimmed && hits.length === 0 ? <p className="mt-4 text-[15px] font-semibold text-[#c9d0ea]">No colleges match that search.</p> : null}
+      {trimmed && hits.length === 0 ? <p className="mt-4 text-[15px] font-semibold text-[#c9d0ea]">{loading ? "Loading schools…" : failed ? "College catalog unavailable. Try again." : "No colleges match that search."}</p> : null}
       <ul className="mt-3 space-y-2">
         {trimmed
           ? hits.map((hit) => (
-              <li key={hit.college.name}>
-                <button type="button" onClick={() => onOpen(hit.college)} className="flex w-full items-center gap-4 rounded-[28px] border border-white/10 bg-[rgb(14,22,52)] px-4 py-4 text-left">
-                  <SchoolMark name={hit.college.name} domain={hit.college.domain} />
+              <li key={hit.college.name} className="flex items-center gap-3 rounded-[28px] border border-white/10 bg-[rgb(14,22,52)] px-4 py-3">
+                <button type="button" onClick={() => onOpen(hit.college)} className="flex min-w-0 flex-1 items-center gap-4 text-left">
+                  <SchoolMark name={hit.college.name} domain={hit.college.domain} logoUrl={hit.college.logoUrl} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[20px] font-black">{hit.college.name}</span>
                     <span className="mt-1 block truncate text-[14px] font-semibold text-[#9aa3c2]">{[hit.college.city, hit.college.state].filter(Boolean).join(", ")}</span>
@@ -1198,6 +1081,14 @@ function SearchPane({
                   <span className="font-black" style={{ color: chancePaint(hit.percent) }}>
                     {hit.percent == null ? "—" : `${hit.percent}%`}
                   </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={full || savedNames.includes(hit.college.name.toLowerCase())}
+                  onClick={() => onAdd(hit.college)}
+                  className="shrink-0 rounded-xl bg-[#087e55] px-3 py-2 text-[13px] font-extrabold text-white disabled:opacity-45"
+                >
+                  {savedNames.includes(hit.college.name.toLowerCase()) ? "Added" : full ? "List full" : "Add"}
                 </button>
               </li>
             ))
@@ -1213,7 +1104,7 @@ function ListEmpty({ pill, onReview, onForYou, onRestart }: { pill: DiscoverPill
     return (
       <Empty
         title="You've seen the popular schools"
-        body="Fun is the most popular colleges. Swipes stay on this screen and nothing is saved."
+        body="Fun is the most popular colleges. Pass to see the next one, or add a school to your list."
         action="Start over"
         onAction={onRestart}
       />
@@ -1271,25 +1162,29 @@ function Empty({
   );
 }
 
-function SchoolMark({ name, domain, large = false }: { name: string; domain: string | null; large?: boolean }) {
-  const favicon = domain ? googleFavicon(domain) : "";
-  const [src, setSrc] = useState(favicon);
-  const [failed, setFailed] = useState(false);
+function SchoolMark({ name, domain, logoUrl, large = false }: { name: string; domain: string | null; logoUrl?: string | null; large?: boolean }) {
+  const sources = schoolLogoSources(domain, logoUrl);
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    setFailed(false);
-    setSrc(favicon);
-    if (!large || !domain) return undefined;
-    const controller = new AbortController();
-    void siteIcon(domain, controller.signal).then((icon) => {
-      if (!controller.signal.aborted && icon) setSrc(icon);
-    });
-    return () => controller.abort();
-  }, [domain, favicon, large]);
-  const size = large ? "h-32 w-32 text-[48px]" : "h-24 w-24 text-[36px]";
-  if (!src || failed) {
-    return <span className={cn("grid place-items-center rounded-2xl bg-[#10182e] font-black", size)}>{name.trim().charAt(0).toUpperCase() || "?"}</span>;
-  }
-  return <img src={src} alt="" onError={() => setFailed(true)} className={cn("rounded-2xl bg-white object-contain p-1", size)} />;
+    setSourceIndex(0);
+    setLoaded(false);
+  }, [domain, logoUrl, large]);
+  const src = sources[sourceIndex];
+  return (
+    <span className={cn("discover-logo-frame", large ? "discover-logo-frame-large" : "discover-logo-frame-list")} role="img" aria-label={src ? `${name} logo` : `${name} logo unavailable`}>
+      {src ? (
+        <img
+          key={src}
+          src={src}
+          alt=""
+          onLoad={() => setLoaded(true)}
+          onError={() => { setLoaded(false); setSourceIndex((index) => index + 1); }}
+          className={cn("discover-logo-image", !loaded && "invisible")}
+        />
+      ) : <Landmark aria-hidden="true" size={large ? 68 : 30} strokeWidth={1.5} className="text-[#8da9d9]" />}
+    </span>
+  );
 }
 
 function MajorPicker({ selected, onSelect }: { selected: string; onSelect: (major: string) => void }) {
@@ -1414,19 +1309,8 @@ function Stat({ label, value, color }: { label: string; value: string; color?: s
     <div className="rounded-[16px] border border-white/10 bg-white/[0.04] px-3 py-3 text-center">
       <dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-3)]">{label}</dt>
       <dd className="mt-1 text-[22px] font-semibold tracking-[-0.03em]" style={{ fontFamily: "var(--display)", ...(color ? { color } : {}) }}>
-        {value}
+        {value === "Not reported" ? <span className="discover-not-reported">{value}</span> : value}
       </dd>
-    </div>
-  );
-}
-
-function LabeledButton({ label, onClick, className, children }: { label: string; onClick: () => void; className: string; children: ReactNode }) {
-  return (
-    <div className="flex w-24 flex-col items-center gap-2">
-      <button type="button" aria-label={label} onClick={onClick} className={cn("grid h-16 w-16 place-items-center rounded-full", className)}>
-        {children}
-      </button>
-      <span className="text-center text-[11px] leading-tight font-medium text-[var(--ink-2)]">{label}</span>
     </div>
   );
 }
