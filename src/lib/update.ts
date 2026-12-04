@@ -192,11 +192,10 @@ export function previewCount(profile: Profile, category: "Academics" | "Testing"
 
 export async function saveMetrics(profile: Profile): Promise<void> {
   if (!profile.signedIn) return;
-  try {
     const { data } = await getSupabase().auth.getUser();
     const userId = data.user?.id;
-    if (!userId) return;
-    await getSupabase().from("studentquest_tab_snapshots").upsert(
+    if (!userId) throw new Error("Sign in expired");
+    const { error } = await getSupabase().from("studentquest_tab_snapshots").upsert(
       {
         user_id: userId,
         snapshot_key: "update",
@@ -213,7 +212,5 @@ export async function saveMetrics(profile: Profile): Promise<void> {
       },
       { onConflict: "user_id,snapshot_key" },
     );
-  } catch {
-    return;
-  }
+    if (error) throw error;
 }

@@ -1,0 +1,9 @@
+.questy-splash{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 46%,#202146 0%,#10132e 40%,#030818 100%);pointer-events:none;animation:questy-splash-reveal 1s ease-in both}
+.questy-splash-halo{position:absolute;width:min(65vw,530px);aspect-ratio:1;background:radial-gradient(ellipse,#6575ed40,#704ad61c 38%,transparent 68%);filter:blur(20px)}
+.questy-splash-rocket{position:relative;width:clamp(150px,22vw,280px);animation:questy-splash-flight 1s cubic-bezier(.5,0,.8,.35) both}
+.questy-splash-rocket img{position:relative;z-index:1;display:block;width:100%;height:auto;filter:drop-shadow(0 0 22px #6b82ff55)}
+.questy-splash-trail{position:absolute;top:79%;left:43%;width:14%;height:100%;transform-origin:top;background:linear-gradient(#e7faff,#3ba7ff99 25%,#285cf533 60%,transparent);filter:blur(9px);animation:questy-splash-engine 1s ease-in both}
+@keyframes questy-splash-flight{0%{transform:translateY(8px)}30%{transform:translateY(-5px)}45%{transform:translateY(3px)}58%{transform:translateY(0)}100%{transform:translateY(-115vh)}}
+@keyframes questy-splash-engine{0%,35%{opacity:.15;transform:scaleY(.1)}58%{opacity:1;transform:scaleY(.65)}100%{opacity:0;transform:scaleY(1.7)}}
+@keyframes questy-splash-reveal{0%,72%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.questy-splash{animation:questy-splash-static .45s ease-out both}.questy-splash-rocket{animation:none}.questy-splash-trail{display:none}@keyframes questy-splash-static{0%,65%{opacity:1}100%{opacity:0}}}

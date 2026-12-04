@@ -1,58 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { ActionButton, Questy, Screen } from "@/components/ui";
-import { LaunchOffer } from "@/components/LaunchOffer";
+import { ActionButton, Screen } from "@/components/ui";
 import { framesForAccount, signInWithEmail, profileFromAccount } from "@/lib/account";
 import { COUNTRIES } from "@/onboarding/data";
 import { useOnboarding } from "@/onboarding/store";
 import { cn, digits, formatPhone } from "@/lib/utils";
 
-export function WelcomeScreen() {
-  const { t, push, locale, setLocale } = useOnboarding();
-  // The language picker is gone, so nobody should be stuck in a saved non-English locale.
-  useEffect(() => {
-    if (locale !== "en") setLocale("en");
-  }, [locale, setLocale]);
-
-  return (
-    <div className="app-bg relative flex min-h-dvh flex-col">
-      <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col items-center justify-center px-5 py-16">
-        <div className="relative">
-          <span className="pointer-events-none absolute inset-[-30%] rounded-full bg-[radial-gradient(circle,rgba(47,107,255,.45),transparent_65%)] blur-xl" />
-          <Questy size={150} />
-        </div>
-        <p className="mt-7 text-[11px] font-semibold uppercase tracking-[0.28em] text-[var(--accent-c)]">College, planned</p>
-        <h1 className="mt-3 bg-[linear-gradient(180deg,#ffffff_20%,#9db8ff_120%)] bg-clip-text text-center text-[60px] leading-[0.95] text-transparent sm:text-[68px]">
-          StudentQuest
-        </h1>
-        <p className="mt-4 max-w-[340px] text-center text-[16px] leading-relaxed text-[var(--ink-2)]">
-          Dream schools, scores, and Questy in one place.
-        </p>
-        <div className="mt-8 w-full">
-          <LaunchOffer />
-        </div>
-        <div className="mt-5 flex w-full flex-col gap-3">
-          <ActionButton onClick={() => push({ step: "signup" })}>{t("Get Started")}</ActionButton>
-          <ActionButton variant="white" onClick={() => push({ step: "login" })}>
-            {t("Log In")}
-          </ActionButton>
-        </div>
-        <button
-          type="button"
-          onClick={() => push({ step: "app" })}
-          className="mt-6 w-full text-center text-[30px] font-bold text-[var(--ink-3)]"
-        >
-          {t("skip")}
-        </button>
-        <nav className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] text-[var(--ink-3)]" aria-label="Public pages">
-          <a href="/support" className="underline">Support</a>
-          <a href="/privacy" className="underline">Privacy</a>
-          <a href="/terms" className="underline">Terms</a>
-        </nav>
-      </div>
-    </div>
-  );
-}
+export { WelcomeScreen } from "./WelcomeScreen";
 
 export function SignupScreen() {
   const { t, profile, update, push, progress } = useOnboarding();

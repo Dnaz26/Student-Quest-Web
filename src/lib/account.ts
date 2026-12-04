@@ -215,7 +215,7 @@ export async function saveHomeProfile(profile: Profile): Promise<void> {
   const userId = data.user?.id;
   if (!userId) return;
   const scores = profile.savedScores;
-  await getSupabase().from("studentquest_tab_snapshots").upsert(
+  const { error } = await getSupabase().from("studentquest_tab_snapshots").upsert(
     {
       user_id: userId,
       snapshot_key: "home",
@@ -251,4 +251,5 @@ export async function saveHomeProfile(profile: Profile): Promise<void> {
     },
     { onConflict: "user_id,snapshot_key" },
   );
+  if (error) throw error;
 }

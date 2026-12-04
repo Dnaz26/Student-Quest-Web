@@ -2347,3 +2347,20 @@ h3,
     animation: none;
   }
 }
+
+/* Shared StudentQuest sidebar */
+.sq-shared-sidebar { border: 1px solid rgba(143,207,255,.5); border-radius: 20px; background: radial-gradient(ellipse at 20% 100%, rgba(35,156,255,.58), transparent 60%), linear-gradient(170deg, #10346e, #071942 58%, #0a2a71); box-shadow: inset 0 1px rgba(255,255,255,.13), 8px 0 30px rgba(0,0,0,.25); }
+.sq-shared-sidebar .agent-orb { background: linear-gradient(140deg,#0a58cc,#082656); border: 1px solid rgba(166,225,255,.35); box-shadow: 0 0 14px rgba(33,139,255,.28); }
+.sq-shared-sidebar .side-item { color: #dcecff; }
+.sq-shared-sidebar .side-icon { color: #b5e3ff; }
+.sq-shared-sidebar .side-item-on { border: 1px solid rgba(117,201,255,.75); border-radius: 12px; clip-path: none; background: linear-gradient(90deg,#1166eb,#0846cb); color: #fff; box-shadow: inset 3px 0 #72eaff, 0 4px 13px rgba(0,53,181,.35); }
+.sq-shared-sidebar .side-item-on .side-icon { background: linear-gradient(145deg,#3e9aff,#1461df); color: #fff; box-shadow: inset 0 1px rgba(255,255,255,.35); }
+
+/* Shared Home backdrop across the five main tabs. */
+.app-bg.sq-main-background {
+  background:
+    radial-gradient(ellipse 55% 45% at 94% 100%, rgba(45, 229, 255, .75), transparent 70%),
+    radial-gradient(ellipse 48% 40% at 70% 83%, rgba(10, 101, 255, .75), transparent 72%),
+    radial-gradient(ellipse 34% 35% at 93% 3%, rgba(99, 43, 214, .32), transparent 75%),
+    linear-gradient(140deg, #06143e 0%, #09265f 47%, #071735 100%);
+}

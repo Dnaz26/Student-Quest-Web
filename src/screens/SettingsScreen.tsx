@@ -79,7 +79,7 @@ type AlertKind = "enabled" | "denied" | null;
 
 const glass = "rounded-2xl border border-white/8 bg-[#16161a]";
 
-export function SettingsScreen({ onBack, onCounseling }: { onBack: () => void; onCounseling: () => void }) {
+export function SettingsScreen({ onBack, onCounseling, onOpenRanks }: { onBack: () => void; onCounseling: () => void; onOpenRanks: () => void }) {
   const { profile, update, locale, setLocale, go } = useOnboarding();
   const [view, setView] = useState<View>("root");
   const [prompt, setPrompt] = useState(false);
@@ -148,18 +148,18 @@ export function SettingsScreen({ onBack, onCounseling }: { onBack: () => void; o
       {view === "root" ? (
         <div>
           <Header title="Settings" onBack={onBack} />
-          <button type="button" onClick={() => setView("edit")} className={cn(glass, "flex w-full items-center gap-4 px-4 py-4 text-left")}>
+          <div className={cn(glass, "flex w-full items-center gap-4 px-4 py-4 text-left")}><button type="button" onClick={() => setView("edit")} className="flex min-w-0 flex-1 items-center gap-4 text-left">
             <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full bg-[#070b18] text-xl font-black" style={{ boxShadow: `0 0 0 3px ${tier.color}` }}>
               {profile.photo ? <img src={profile.photo} alt="" className="h-full w-full object-cover" /> : initials(fullName === "Student" ? "" : fullName)}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[20px] font-black">{fullName}</span>
               <span className="mt-1 inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-black text-[#101426]" style={{ background: tier.color }}>
-                {tier.name}
+                {tier.name === "Masters" ? "Diamond" : tier.name}
               </span>
             </span>
-            <span className="text-[15px] font-black text-white">{scores.overall} OVR</span>
-          </button>
+            </button><button type="button" onClick={onOpenRanks} className="rounded-xl border border-blue-300/30 px-3 py-2 text-[15px] font-black text-white" aria-label={`Explore ranks, ${scores.overall} OVR`}>{scores.overall} OVR →</button>
+          </div>
 
           <section className={cn(glass, "mt-4 px-4 py-4")}>
             <p className="text-[12px] font-black tracking-[0.16em] text-[#7f97ff]">ACCESS</p>

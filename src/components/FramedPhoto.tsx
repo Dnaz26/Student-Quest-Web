@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { PhotoFrame } from "@/onboarding/types";
 import { photoFrameStyle } from "@/lib/photoFrame";
 
-export function FramedPhoto({ src, alt, frame, onAspect }: { src: string; alt: string; frame: PhotoFrame; onAspect?: (aspect: number) => void }) {
+export function FramedPhoto({ src, alt, frame, onAspect, onError }: { src: string; alt: string; frame: PhotoFrame; onAspect?: (aspect: number) => void; onError?: () => void }) {
   const [aspect, setAspect] = useState(1);
   return (
     <span className="sq-photo-frame">
@@ -11,6 +11,7 @@ export function FramedPhoto({ src, alt, frame, onAspect }: { src: string; alt: s
         src={src}
         alt={alt}
         draggable={false}
+        onError={onError}
         style={photoFrameStyle(frame, aspect)}
         onLoad={(event) => {
           const image = event.currentTarget;

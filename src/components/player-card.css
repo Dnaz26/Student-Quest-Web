@@ -1,0 +1,171 @@
+/* Artwork owns the materials and bevels; every student detail stays live. */
+.sq-player.sq-rank-card {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 3 / 5;
+  padding: 0;
+  align-self: start;
+  overflow: visible;
+  clip-path: none;
+  border-radius: 7% / 4.2%;
+  background: linear-gradient(140deg, var(--rank-base), var(--rank-dark));
+  box-shadow: 0 15px 28px #0006, 0 0 16px var(--rank-glow);
+  filter: none;
+}
+.sq-rank-card__art {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
+}
+.sq-rank-card__content { position: absolute; z-index: 1; inset: 0; }
+.sq-rank-card__brand {
+  position: absolute;
+  top: 5.7%;
+  left: 27%;
+  width: 46%;
+  color: var(--rank-ink);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 3.7cqw;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: .13em;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 .2cqw .2cqw #ffffff6b;
+}
+.sq-rank-card__photo {
+  position: absolute;
+  top: 12.22%;
+  left: 18.63%;
+  width: 62.65%;
+  height: 36.12%;
+  overflow: hidden;
+  clip-path: polygon(20.5% 0,79.5% 0,100% 21%,100% 79%,79.5% 100%,20.5% 100%,0 79%,0 21%);
+  padding: 0;
+  border: 0;
+  background: #07152d;
+  cursor: pointer;
+}
+.sq-rank-card__photo .sq-photo-frame { clip-path: none; }
+.sq-rank-card__initials {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  color: #e6f3ff;
+  font-family: var(--display);
+  font-size: 21cqw;
+  font-weight: 900;
+  background: radial-gradient(ellipse at 50% 25%,#214a7d,#07152d 75%);
+}
+.sq-rank-card__username {
+  position: absolute;
+  top: 50.35%;
+  left: 7%;
+  width: 86%;
+  height: 5.7%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 9.2cqw;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -.055em;
+  text-align: center;
+  text-shadow: 0 .6cqw .3cqw #000, .4cqw 1cqw 1.3cqw #000d;
+  cursor: pointer;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sq-rank-card__username--long { font-size: 5.8cqw; white-space: normal; overflow-wrap: anywhere; line-height: 1.05; }
+.sq-rank-card__ribbon {
+  position: absolute;
+  top: 57.55%;
+  left: 27%;
+  width: 46%;
+  height: 7.85%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--rank-ink);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 8.7cqw;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -.035em;
+  line-height: 1;
+  text-transform: uppercase;
+  text-shadow: 0 .3cqw .15cqw #ffffff78;
+  cursor: pointer;
+}
+.sq-rank-card__rating {
+  position: absolute;
+  top: 68.1%;
+  left: 6%;
+  width: 88%;
+  height: 25.9%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqw;
+  pointer-events: none;
+}
+.sq-rank-card__number {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  color: transparent;
+  background: linear-gradient(175deg,#fff 2%,var(--rank-light) 16%,var(--rank-base) 44%,var(--rank-dark) 53%,var(--rank-base) 62%,var(--rank-light) 88%,#fff 98%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-stroke: .3cqw var(--rank-light);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 43cqw;
+  font-weight: 900;
+  font-style: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: .88;
+  letter-spacing: -.055em;
+  filter: drop-shadow(.4cqw 1cqw .3cqw var(--rank-dark)) drop-shadow(.5cqw 1.6cqw 1.2cqw #000b);
+}
+.sq-rank-card__number--three { font-size: 36cqw; }
+.sq-rank-card[data-rank="masters"] .sq-rank-card__number {
+  background-image: linear-gradient(165deg,#fff 0%,#e0f8ff 22%,transparent 23% 82%,#e4edff 83%),repeating-conic-gradient(from 15deg at 48% 45%,#d9faff 0deg 28deg,#7492ed 28deg 64deg,#efffff 64deg 87deg,#a8b9ff 87deg 115deg,#d2eaff 115deg 145deg);
+  -webkit-text-stroke-color: #efffff;
+}
+.sq-rank-card__ovr-label {
+  display: block;
+  color: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 7cqw;
+  font-weight: 900;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: .19em;
+  padding-left: .19em;
+  text-shadow: 0 .5cqw 1cqw #000b;
+}
+.sq-rank-card button:focus-visible { outline: .7cqw solid #fff; outline-offset: .6cqw; border-radius: 3px; }
+.sq-rank-card__photo:focus-visible { outline: none; box-shadow: inset 0 0 0 1cqw #91e6ff; filter: brightness(1.12); }
+.sq-rank-card__ribbon:hover { color: #000; }
+@media (max-width: 900px) { .sq-player.sq-rank-card { width: min(100%,390px); justify-self: center; } }

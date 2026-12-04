@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Bell, Check, MessageCircle, Plus, X } from "lucide-react";
+import { ArrowRight, ArrowUp, Bell, CalendarDays, Check, Compass, MessageCircle, PenLine, Plus, UserRound, X } from "lucide-react";
 import { Questy } from "@/components/ui";
 import { saveHomeProfile } from "@/lib/account";
 import { openPaywall, useIsPremium } from "@/components/Paywall";
@@ -314,21 +314,29 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
   }, [notesOpen, chatsOpen]);
 
   const empty = chat.messages.length === 0 && !thinking;
+  const firstName = (profile.firstName || profile.name).trim().split(/\s+/)[0];
+  const recentChat = chat.chats[0];
+  function resumeRecent() {
+    if (!recentChat) return;
+    turnToken += 1;
+    setThinking(false);
+    publish({ chats: snapshot().chats, activeId: recentChat.id, messages: recentChat.messages }, profileRef.current);
+  }
 
   return (
     <div className={cn("counseling-screen", empty && "counseling-screen-empty", chatsOpen && "counseling-screen-history-open")}>
       <header className="counseling-header">
-        <h1>COUNSELING</h1>
+        <h1>Counseling</h1>
         <div className="counseling-header-actions">
         <button type="button" aria-label="Notifications" aria-expanded={notesOpen} onClick={() => { if (notesOpen) { setNotesOpen(false); return; } setNotes(readInbox()); setNotesOpen(true); setChatsOpen(false); markInboxRead(); setUnread(0); }} className="icon-btn relative">
           <Bell size={17} />
           {unread > 0 ? <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--accent-a)] px-1 text-[10px] font-semibold">{unread}</span> : null}
         </button>
-        <button type="button" aria-label="Chats" aria-expanded={chatsOpen} onClick={() => { setChatQuery(""); setNotesOpen(false); setChatsOpen(true); }} className="icon-btn">
-          <MessageCircle size={17} />
+        <button type="button" aria-label="Chat history" aria-expanded={chatsOpen} onClick={() => { setChatQuery(""); setNotesOpen(false); setChatsOpen(true); }} className="icon-btn counseling-history-trigger">
+          <MessageCircle size={17} /><span>Chat history</span>
         </button>
-        <button type="button" aria-label="New chat" onClick={startNewChat} className="icon-btn">
-          <Plus size={17} />
+        <button type="button" aria-label="New chat" onClick={startNewChat} className="icon-btn counseling-new-trigger">
+          <Plus size={17} /><span>New chat</span>
         </button>
         {notesOpen ? (
           <section className="counseling-inbox" aria-label="Notifications inbox">
@@ -365,8 +373,9 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
       <div ref={threadRef} className="counseling-thread">
         {empty ? (
           <div className="counseling-welcome">
-            <span className="counseling-welcome-badge"><Questy size={190} bounce={false} /></span>
-            <h2>Ask Questy</h2>
+            <span className="counseling-launch" aria-hidden="true"><span className="counseling-launch-halo"/><Questy size={210} bounce={false} /></span>
+            <h2>What’s your next move{firstName ? `, ${firstName}` : ""}?</h2>
+            <p>Let’s turn your college goals into a clear next step.</p>
           </div>
         ) : (
           <div className="counseling-conversation">
@@ -436,14 +445,21 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
             aria-label="Ask Questy anything"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder={empty ? "Ask anything about college…" : "Ask a follow-up…"}
+            placeholder={empty ? "Ask Questy anything…" : "Ask a follow-up…"}
             className="counseling-input"
           />
           <button type="submit" aria-label="Send" disabled={!draft.trim() || thinking} className="counseling-send">
             <ArrowUp size={24} />
           </button>
         </form>
-        <div className="counseling-tools">
+        {empty && <div className="counseling-focus-actions">
+          <button type="button" onClick={() => { setSeed(null); setOpenTool("compare"); }}><Compass size={18}/>Explore schools</button>
+          <button type="button" onClick={() => { setDraft(SUGGESTIONS[0].message); document.querySelector<HTMLInputElement>(".counseling-input")?.focus(); }}><UserRound size={18}/>Strengthen my profile</button>
+          <button type="button" onClick={() => { setSeed(null); setOpenTool("essays"); }}><PenLine size={18}/>Essay studio</button>
+          <button type="button" onClick={() => { setSeed(null); setOpenTool("plan"); }}><CalendarDays size={18}/>Make a plan</button>
+        </div>}
+        {empty && recentChat && <button type="button" className="counseling-resume" onClick={resumeRecent}><MessageCircle size={23}/><span><small>Continue where you left off</small><strong>{recentChat.title}</strong></span><ArrowRight size={22}/></button>}
+        <details className="counseling-more-tools" open={!empty}><summary>More tools</summary><div className="counseling-tools">
           {TOOLS.map((tool) => (
             <button
               key={tool.id}
@@ -458,7 +474,7 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
             </button>
           ))}
           <button type="button" onClick={() => send(SUGGESTIONS[0].message)} className="tool-chip">Improve My OVR</button>
-        </div>
+        </div></details>
       </div>
 
       {chatsOpen ? (

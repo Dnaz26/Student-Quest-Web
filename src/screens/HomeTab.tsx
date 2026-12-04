@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowLeft, ClipboardCheck, GraduationCap, Lock, Mail, Minus, Plus, RotateCcw, RotateCw, Settings, Trash2, TrendingUp, Users, X } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, GraduationCap, Lock, Mail, Minus, PenLine, Plus, RotateCcw, RotateCw, Settings, Trash2, TrendingUp, Users, X } from "lucide-react";
 import { ActionButton, Questy } from "@/components/ui";
 import { PlayerCard } from "@/components/PlayerCard";
 import { FramedPhoto } from "@/components/FramedPhoto";
@@ -9,7 +9,7 @@ import { saveHomeProfile } from "@/lib/account";
 import { HIGH_SCHOOLS, MAJORS } from "@/onboarding/data";
 import { useOnboarding } from "@/onboarding/store";
 import type { ClassSlot, ExamScore, ImprovementSeries, Letter, Profile } from "@/onboarding/types";
-import { nextTier, tierFor, RANK_TIERS } from "@/lib/rank";
+import { tierFor } from "@/lib/rank";
 import { activityScores, displayedScores, gradeName, isSenior, recomputeScores } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
 import { boundPhotoFrame, DEFAULT_PHOTO_FRAME, readPhotoFrame } from "@/lib/photoFrame";
@@ -22,7 +22,6 @@ type Sheet =
   | "settings"
   | "edit"
   | "major"
-  | "rank"
   | "school"
   | "academics"
   | "testing"
@@ -41,7 +40,7 @@ const CHART_KEYS = [
   ["recommendations", "Recommendations"],
 ] as const;
 
-export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onSheet: (open: boolean) => void }) {
+export function HomeTab({ setTab, onSheet, onOpenRanks }: { setTab: (tab: Tab) => void; onSheet: (open: boolean) => void; onOpenRanks: () => void }) {
   const { profile, update } = useOnboarding();
   const [sheet, setSheet] = useState<Sheet>("home");
   const [metric, setMetric] = useState<Metric | null>(null);
@@ -50,6 +49,7 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
   const rankFinish = playerCardFinishFor(scores.overall);
   const senior = isSenior(profile.grade);
   const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(" ") || profile.name;
+  const rankLabel = tier.name === "Masters" ? "Diamond" : tier.name;
 
   useEffect(() => {
     onSheet(sheet !== "home");
@@ -68,6 +68,7 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
   if (sheet === "settings") {
     return (
       <SettingsScreen
+        onOpenRanks={onOpenRanks}
         onBack={() => setSheet("home")}
         onCounseling={() => {
           onSheet(false);
@@ -83,7 +84,6 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
       <Subscreen title={titleFor(sheet)} onBack={() => setSheet("home")}>
         {sheet === "edit" ? <EditProfile profile={profile} onSave={(patch) => { commit(patch); setSheet("home"); }} /> : null}
         {sheet === "major" ? <MajorSearch current={profile.major} onSave={(major) => { commit({ major }); setSheet("home"); }} /> : null}
-        {sheet === "rank" ? <RankScreen ovr={scores.overall} /> : null}
         {sheet === "school" ? (
           <SchoolScreen
             grade={gradeName(profile.grade)}
@@ -106,7 +106,7 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
   return (
     <div className="sq-home" style={{ "--rank-banner-base": rankFinish.base, "--rank-banner-dark": rankFinish.dark, "--rank-banner-light": rankFinish.light } as CSSProperties}>
       <header className="sq-home__header">
-        <h1>Hi, {(profile.firstName || fullName).trim().split(" ")[0] || "there"}</h1>
+        <h1>Welcome to StudentQuest.</h1>
         <button type="button" aria-label="Settings" onClick={() => setSheet("settings")} className="sq-home__settings">
           <Settings size={25} strokeWidth={2.1} />
         </button>
@@ -122,7 +122,7 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
           ovr={scores.overall}
           onPhoto={() => setSheet("edit")}
           onProfile={() => setSheet("edit")}
-          onRank={() => setSheet("rank")}
+          onRank={onOpenRanks}
           onYear={() => setSheet("school")}
         />
 
@@ -150,9 +150,9 @@ export function HomeTab({ setTab, onSheet }: { setTab: (tab: Tab) => void; onShe
 
           <section className="sq-summary" aria-label="Profile summary">
             <button type="button" onClick={() => setSheet("major")}><span>Major</span><strong>{profile.major || "—"}</strong></button>
-            <button type="button" onClick={() => setSheet("rank")}><span>Rank</span><strong>{tier.name}</strong></button>
+            <button type="button" onClick={onOpenRanks}><span>Rank</span><strong>{rankLabel}</strong></button>
             <button type="button" onClick={() => setSheet("school")}><span>Year</span><strong>{gradeName(profile.grade) || "—"}</strong></button>
-            <button type="button" onClick={() => setSheet("rank")}><span>OVR</span><strong>{scores.overall}</strong></button>
+            <button type="button" onClick={onOpenRanks}><span>OVR</span><strong>{scores.overall}</strong></button>
           </section>
         </div>
       </div>
@@ -193,7 +193,7 @@ function metricIcon(metric: Metric) {
   if (metric === "activities") return Users;
   if (metric === "letters") return Mail;
   if (metric === "improvement") return TrendingUp;
-  return Lock;
+  return PenLine;
 }
 
 function metricValue(metric: Metric, scores: ReturnType<typeof displayedScores>) {
@@ -226,7 +226,6 @@ function pushSeries(series: ImprovementSeries, scores: ReturnType<typeof display
 function titleFor(sheet: Sheet) {
   if (sheet === "edit") return "Edit Profile";
   if (sheet === "major") return "Major";
-  if (sheet === "rank") return "Rank";
   if (sheet === "school") return "Complete Profile";
   if (sheet === "academics") return "Academics";
   if (sheet === "testing") return "Testing";
@@ -410,35 +409,6 @@ function MajorSearch({ current, onSave }: { current: string | null; onSave: (maj
           <span>{major}</span>
           {current === major ? <span>✓</span> : null}
         </button>
-      ))}
-    </div>
-  );
-}
-
-function RankScreen({ ovr }: { ovr: number }) {
-  const current = tierFor(ovr);
-  const upcoming = nextTier(current);
-  const span = current.max - current.min || 1;
-  const progress = Math.min(100, Math.max(0, ((ovr - current.min) / span) * 100));
-  return (
-    <div className="flex flex-col gap-4">
-      <section className="rounded-[22px] border border-[#243056] bg-[rgb(14,22,52)] px-5 py-5">
-        <p className="text-[13px] font-extrabold tracking-[0.14em] text-[#8ea0ff]">CURRENT TIER</p>
-        <h2 className="mt-2 text-[32px] font-black" style={{ color: current.color }}>{current.name}</h2>
-        <p className="mt-1 text-[16px] font-bold text-[#d5d8ea]">{current.min}–{current.max}</p>
-        <p className="mt-3 text-[28px] font-black">{ovr} OVR</p>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#2a3358]">
-          <div className="h-full rounded-full" style={{ width: `${progress}%`, background: current.color }} />
-        </div>
-        <p className="mt-2 text-[14px] font-bold text-[#b7bdd2]">
-          {upcoming ? `Progress toward ${upcoming.name}` : "Top tier"}
-        </p>
-      </section>
-      {RANK_TIERS.map((tier) => (
-        <div key={tier.name} className={cn("rounded-[22px] border px-5 py-4", tier.name === current.name ? "border-[#8ea0ff] bg-[#182044]" : "border-[#243056] bg-[rgb(14,22,52)]")}>
-          <p className="text-[20px] font-black" style={{ color: tier.color }}>{tier.name}</p>
-          <p className="text-[14px] font-bold text-[#b7bdd2]">{tier.min}–{tier.max}</p>
-        </div>
       ))}
     </div>
   );

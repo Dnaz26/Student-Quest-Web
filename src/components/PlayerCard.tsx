@@ -1,8 +1,9 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { tierFor } from "@/lib/rank";
 import { playerCardFinishFor } from "@/lib/playerCardFinish";
 import { FramedPhoto } from "@/components/FramedPhoto";
 import type { PhotoFrame } from "@/onboarding/types";
+import "./player-card.css";
 
 type PlayerCardProps = {
   name: string;
@@ -15,10 +16,13 @@ type PlayerCardProps = {
   onProfile: () => void;
   onRank: () => void;
   onYear: () => void;
+  readOnly?: boolean;
 };
 
-export function PlayerCard({ name, username, photo, photoFrame, year, ovr, onPhoto, onProfile, onRank, onYear }: PlayerCardProps) {
+export function PlayerCard({ name, username, photo, photoFrame, ovr, onPhoto, onProfile, onRank, readOnly = false }: PlayerCardProps) {
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const tier = tierFor(ovr);
+  const rankLabel = tier.name === "Masters" ? "Diamond" : tier.name;
   const finish = playerCardFinishFor(ovr);
   const style = {
     "--rank-light": finish.light,
@@ -26,28 +30,27 @@ export function PlayerCard({ name, username, photo, photoFrame, year, ovr, onPho
     "--rank-dark": finish.dark,
     "--rank-glow": finish.glow,
     "--rank-ink": finish.ink,
+    "--rank-artwork": `url("${finish.artwork}")`,
   } as CSSProperties;
 
   return (
-    <section className="sq-player" data-rank={tier.name.toLowerCase()} style={style} aria-label={`${username || name || "Student"} player card, ${tier.name}, ${ovr} OVR`}>
-      <div className="sq-player__inner">
-        <div className="sq-player__sheen" aria-hidden="true" />
-        <button type="button" className="sq-player__photo" aria-label="Choose profile photo" onClick={onPhoto}>
-          {photo ? <FramedPhoto src={photo} alt={name ? `${name}'s profile` : "Profile"} frame={photoFrame} /> : <span>{initials(name || username)}</span>}
+    <section className="sq-player sq-rank-card" data-rank={tier.name.toLowerCase()} style={style} aria-label={`${username || name || "Student"} player card, ${rankLabel}, ${ovr} OVR`}>
+      <img className="sq-rank-card__art" src={finish.artwork} alt="" aria-hidden="true" draggable={false} width={972} height={1620} />
+      <div className="sq-rank-card__content">
+        <div className="sq-rank-card__brand" aria-hidden="true">StudentQuest</div>
+        <button disabled={readOnly} type="button" className="sq-rank-card__photo" aria-label="Choose profile photo" onClick={onPhoto}>
+          {photo && failedPhoto !== photo ? <FramedPhoto src={photo} alt={name ? `${name}'s profile` : "Profile"} frame={photoFrame} onError={() => setFailedPhoto(photo)} /> : <span className="sq-rank-card__initials">{initials(name || username)}</span>}
         </button>
-        <button type="button" className="sq-player__username" onClick={onProfile} aria-label="Edit profile">
+        <button disabled={readOnly} type="button" className={`sq-rank-card__username${username.trim().length > 18 ? " sq-rank-card__username--long" : ""}`} onClick={onProfile} aria-label="Edit profile" title={username.trim() ? `@${username.trim()}` : "Edit profile"}>
           @{username.trim() || "username"}
         </button>
-        <button type="button" className="sq-player__ribbon" onClick={onRank} aria-label={`Rank ${tier.name}`}>
-          {tier.name}
+        <button disabled={readOnly} type="button" className="sq-rank-card__ribbon" onClick={onRank} aria-label={`Rank ${rankLabel}`}>
+          {rankLabel}
         </button>
-        <button type="button" className="sq-player__year" onClick={onYear} aria-label={`School year ${year || "unknown"}`}>
-          {year || "YEAR UNKNOWN"}
+        <button disabled={readOnly} type="button" className="sq-rank-card__rating" onClick={onRank} aria-label={`Explore ranks, ${ovr} OVR`}>
+          <span className={`sq-rank-card__number${ovr >= 100 ? " sq-rank-card__number--three" : ""}`} data-score={ovr}>{ovr}</span>
+          <span className="sq-rank-card__ovr-label">OVR</span>
         </button>
-        <div className="sq-player__rating">
-          <span className="sq-player__number">{ovr}</span>
-          <span className="sq-player__ovr-label">OVR</span>
-        </div>
       </div>
     </section>
   );
