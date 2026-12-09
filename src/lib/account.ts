@@ -1,9 +1,13 @@
-import { isLocale, type BillingCycle, type DreamSchoolRecord, type Frame, type Locale, type PhotoFrame, type Profile, type SavedScores } from "@/onboarding/types";
+import { recomputeScores, scoringInputs, SCORE_VERSION } from "./scoring";
+import { tierFor } from "./rank";
+import { initialProfile, emptyMetrics, isLocale, type BillingCycle, type DreamSchoolRecord, type Frame, type Locale, type PhotoFrame, type Profile, type SavedScores } from "@/onboarding/types";
 import { cleanDomain } from "./collegeSearch";
 import { readPhotoFrame } from "./photoFrame";
 import { getSupabase } from "./supabase";
 
 export type AccountView = {
+  scoringInputs?: Partial<Profile>;
+  metrics?: Profile["metrics"];
   finished: boolean;
   username: string;
   major: string;
@@ -97,13 +101,14 @@ export async function loadAccount(): Promise<AccountView> {
   const { data, error } = await getSupabase()
     .from("studentquest_tab_snapshots")
     .select("snapshot_key, payload")
-    .in("snapshot_key", ["onboarding", "home", "target"]);
+    .in("snapshot_key", ["onboarding", "home", "target", "update"]);
   if (error) throw new Error("snapshots");
 
   const rows = (data ?? []) as { snapshot_key: string; payload: unknown }[];
   const onboarding = payloadOf(rows.find((row) => row.snapshot_key === "onboarding")?.payload);
   const home = payloadOf(rows.find((row) => row.snapshot_key === "home")?.payload);
   const target = payloadOf(rows.find((row) => row.snapshot_key === "target")?.payload);
+  const metricData = payloadOf(rows.find((row) => row.snapshot_key === "update")?.payload);
   // Written only by the Stripe webhook (service role); the browser cannot set it.
   const billing = await readSubscription();
   const stripeActive = billing?.active === true;
@@ -118,7 +123,14 @@ export async function loadAccount(): Promise<AccountView> {
   const language = text(home.welcome_language_code);
 
   return {
-    finished: onboarding.has_finished_post_signup_onboarding === true,
+    scoringInputs: (home.scoring_inputs ?? metricData.scoring_inputs ?? {
+      ...(Array.isArray(metricData.classes) ? { classes: metricData.classes } : {}),
+      ...(Array.isArray(metricData.activity_cards) ? { activityCards: metricData.activity_cards } : {}),
+      ...(Array.isArray(metricData.letters) ? { letters: metricData.letters } : {}),
+      ...(Array.isArray(metricData.essay_ratings) ? { essayRatings: metricData.essay_ratings } : {}),
+    }) as Partial<Profile>,
+    metrics: metricData.metrics as Profile["metrics"] | undefined,
+    finished: onboarding.has_finished_post_signup_onboarding === true || home.onboarding_complete === true,
     username: text(home.username),
     major: text(home.selected_major),
     grade: text(home.grade_choice),
@@ -168,18 +180,14 @@ function timeValue(value: unknown): string | null {
 export function profileFromAccount(account: AccountView): Partial<Profile> {
   const names = splitName(account.fullName);
   return {
+    metrics: account.metrics ?? emptyMetrics(),
     signedIn: true,
     name: account.fullName,
     firstName: names.firstName,
     lastName: names.lastName,
     username: account.username,
     major: account.major || null,
-    grade: account.grade || null,
     school: account.highSchool,
-    gpaUnweighted: account.gpaUnweighted,
-    gpaWeighted: account.gpaWeighted,
-    sat: account.sat,
-    act: account.act,
     photo: account.photo,
     photoFrame: account.photoFrame,
     pro: account.pro,
@@ -196,6 +204,8 @@ export function profileFromAccount(account: AccountView): Partial<Profile> {
     dreamSchools: account.dreamSchools,
     dreamSchoolRecords: account.dreamSchoolRecords,
     selectedDreamSchoolId: account.selectedDreamSchoolId,
+    ...scoringInputs({ ...initialProfile, grade: account.grade || null, sat: account.sat, act: account.act, gpaUnweighted: account.gpaUnweighted, gpaWeighted: account.gpaWeighted, ...account.scoringInputs }),
+    ...(account.metrics ? { metrics: account.metrics } : {}),
   };
 }
 
@@ -210,11 +220,11 @@ export async function signInWithEmail(email: string, password: string): Promise<
 }
 
 export async function saveHomeProfile(profile: Profile): Promise<void> {
-  if (!profile.signedIn || !profile.savedScores) return;
+  if (!profile.signedIn) return;
   const { data } = await getSupabase().auth.getUser();
   const userId = data.user?.id;
   if (!userId) return;
-  const scores = profile.savedScores;
+  const scores = recomputeScores(profile);
   const { error } = await getSupabase().from("studentquest_tab_snapshots").upsert(
     {
       user_id: userId,
@@ -226,6 +236,9 @@ export async function saveHomeProfile(profile: Profile): Promise<void> {
         selected_major: profile.major ?? "",
         grade_choice: profile.grade ?? "",
         high_school: profile.school,
+        onboarding_complete: profile.finished,
+        scoring_version: SCORE_VERSION,
+        scoring_inputs: scoringInputs(profile),
         overall_ovr: scores.overall,
         academics_score: scores.academics,
         testing_score: scores.testing,
@@ -233,7 +246,7 @@ export async function saveHomeProfile(profile: Profile): Promise<void> {
         essay_score: scores.essay,
         recommendations_score: scores.recommendations,
         improvement_score: scores.improvement,
-        rank_tier: profile.rankTier,
+        rank_tier: tierFor(scores.overall).name,
         gpa_unweighted: profile.gpaUnweighted,
         gpa_weighted: profile.gpaWeighted,
         sat_total_score: profile.sat,

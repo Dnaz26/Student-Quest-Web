@@ -17,25 +17,27 @@ type PlayerCardProps = {
   onRank: () => void;
   onYear: () => void;
   readOnly?: boolean;
+  artwork?: string;
 };
 
-export function PlayerCard({ name, username, photo, photoFrame, ovr, onPhoto, onProfile, onRank, readOnly = false }: PlayerCardProps) {
+export function PlayerCard({ name, username, photo, photoFrame, ovr, onPhoto, onProfile, onRank, readOnly = false, artwork }: PlayerCardProps) {
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const tier = tierFor(ovr);
   const rankLabel = tier.name === "Masters" ? "Diamond" : tier.name;
   const finish = playerCardFinishFor(ovr);
+  const cardArtwork = artwork ?? finish.artwork;
   const style = {
     "--rank-light": finish.light,
     "--rank-base": finish.base,
     "--rank-dark": finish.dark,
     "--rank-glow": finish.glow,
     "--rank-ink": finish.ink,
-    "--rank-artwork": `url("${finish.artwork}")`,
+    "--rank-artwork": `url("${cardArtwork}")`,
   } as CSSProperties;
 
   return (
     <section className="sq-player sq-rank-card" data-rank={tier.name.toLowerCase()} style={style} aria-label={`${username || name || "Student"} player card, ${rankLabel}, ${ovr} OVR`}>
-      <img className="sq-rank-card__art" src={finish.artwork} alt="" aria-hidden="true" draggable={false} width={972} height={1620} />
+      <img className="sq-rank-card__art" src={cardArtwork} alt="" aria-hidden="true" draggable={false} width={972} height={1620} />
       <div className="sq-rank-card__content">
         <div className="sq-rank-card__brand" aria-hidden="true">StudentQuest</div>
         <button disabled={readOnly} type="button" className="sq-rank-card__photo" aria-label="Choose profile photo" onClick={onPhoto}>

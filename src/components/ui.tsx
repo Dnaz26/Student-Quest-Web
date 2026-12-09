@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ADMISSION_LABEL } from "@/lib/admission";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowLeft, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useOnboarding } from "@/onboarding/store";
@@ -6,7 +7,7 @@ import { ApplicationPreview } from "@/components/ApplicationPreview";
 import type { Profile } from "@/onboarding/types";
 
 export function EstimateNote({ className }: { className?: string }) {
-  return <p className={cn("text-[12px] font-semibold text-white/60", className)}>Model estimate, not a guaranteed result</p>;
+  return <p className={cn("text-[12px] font-semibold text-white/60", className)}>{ADMISSION_LABEL}</p>;
 }
 
 export function Questy({ size, bounce = true }: { size: number; bounce?: boolean }) {
@@ -23,59 +24,9 @@ export function Questy({ size, bounce = true }: { size: number; bounce?: boolean
   );
 }
 
-const THINKING = ["Reading your answers", "Updating your application", "Planning the next question"];
-
-/** Questy "thinks" for a beat, then streams the line in, like an agent at work. */
+/** Render the whole question immediately, with a short entrance transition. */
 function SpeechBubble({ text }: { text: string }) {
-  const [count, setCount] = useState(0);
-  const [thinking, setThinking] = useState(true);
-  const [phase, setPhase] = useState(0);
-
-  useEffect(() => {
-    setCount(0);
-    setThinking(true);
-    setPhase(0);
-    if (!text) return undefined;
-    const steps = window.setInterval(() => setPhase((current) => Math.min(current + 1, THINKING.length - 1)), 260);
-    let typer = 0;
-    const start = window.setTimeout(() => {
-      window.clearInterval(steps);
-      setThinking(false);
-      let shown = 0;
-      typer = window.setInterval(() => {
-        shown += 2;
-        setCount(Math.min(shown, text.length));
-        if (shown >= text.length) window.clearInterval(typer);
-      }, 22);
-    }, 780);
-    return () => {
-      window.clearInterval(steps);
-      window.clearTimeout(start);
-      window.clearInterval(typer);
-    };
-  }, [text]);
-
-  const done = !thinking && count >= text.length;
-
-  return (
-    <div className="bubble w-full whitespace-pre-line" aria-label={text}>
-      {thinking ? (
-        <span className="flex items-center gap-2.5 text-[15px] font-medium text-[var(--ink-3)]" style={{ fontFamily: "var(--body)" }}>
-          <span className="thinking-dots" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="shimmer-text">{THINKING[phase]}…</span>
-        </span>
-      ) : (
-        <>
-          {text.slice(0, count)}
-          {done ? null : <span className="stream-caret" aria-hidden="true" />}
-        </>
-      )}
-    </div>
-  );
+  return <div key={text} className="bubble onboarding-question w-full whitespace-pre-line">{text}</div>;
 }
 
 const STEP_ORDER = [
@@ -87,6 +38,7 @@ const STEP_ORDER = [
   "dream",
   "major",
   "classes",
+  "ap-courses",
   "scores",
   "recommendations",
   "activities",
@@ -104,12 +56,14 @@ const STEP_SECTION: Record<string, string> = {
   dream: "Goals",
   major: "Goals",
   classes: "Academics",
+  "ap-courses": "AP Courses",
   scores: "Academics",
   recommendations: "Recommenders",
   activities: "Activities",
   "activity-lines": "Activities",
   "activity-detail": "Activities",
   improvement: "Growth",
+  finale: "Growth",
 };
 
 /** What Questy has written into the application so far, newest last. */
@@ -136,17 +90,13 @@ function AgentPanel({ bubble, rocketSize, showRocket }: { bubble?: string; rocke
   const log = agentLog(profile);
   return (
     <div className="flex w-full flex-col items-center text-center">
-      <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--ink-3)]">
-        <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-c)] shadow-[0_0_10px_var(--accent-c)]" />
-        Questy · building your application
-      </p>
       {bubble ? (
         <div className="mt-3 w-full">
           <SpeechBubble text={bubble} />
         </div>
       ) : null}
       <div className="agent-halo relative mt-2 grid place-items-center">
-        <Questy size={showRocket ? rocketSize : Math.round(rocketSize * 0.8)} />
+        <Questy size={showRocket ? rocketSize : Math.round(rocketSize * 0.8)} bounce={false} />
       </div>
       {log.length ? (
         <ul className="mt-4 flex flex-wrap justify-center gap-2">
@@ -191,6 +141,7 @@ export function Screen({
   const contentRef = useRef<HTMLDivElement>(null);
   const stepIndex = STEP_ORDER.indexOf(frame.step as (typeof STEP_ORDER)[number]);
   const section = STEP_SECTION[frame.step];
+  const percent = frame.step === "finale" ? 100 : Math.round(Math.max(0, Math.min(1, stepIndex >= 0 ? (stepIndex + 1) / STEP_ORDER.length : progress)) * 100);
 
   // Enter = continue. Typing-first: no need to reach for the mouse.
   useEffect(() => {
@@ -219,48 +170,36 @@ export function Screen({
   }, []);
 
   return (
-    <div className="app-bg relative flex min-h-dvh flex-col">
+    <div className="app-bg sq-onboarding relative flex min-h-dvh flex-col">
       {header !== "none" && (
-        <div className="sticky top-0 z-30 mx-auto flex w-full max-w-[1180px] items-center gap-4 px-5 pb-3 pt-[max(16px,env(safe-area-inset-top))] sm:px-8">
+        <div className="relative mx-auto flex w-full max-w-[1180px] items-center gap-4 px-5 pb-3 pt-[max(16px,env(safe-area-inset-top))] sm:px-8">
           <button type="button" aria-label={t("Back")} onClick={back} className="glass grid h-11 w-11 shrink-0 place-items-center rounded-full">
             <ArrowLeft size={18} strokeWidth={1.75} />
           </button>
           <div className="min-w-0 flex-1">
             {section ? (
-              <p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--ink-3)]">
-                <span className="text-[var(--ink-2)]">{t(section)}</span>
-                {stepIndex >= 0 ? <span>· {stepIndex + 1} / {STEP_ORDER.length}</span> : null}
+              <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-white">
+                <span>{t(section)}</span>
+                {header === "progress" ? <span className="ml-auto text-white">{percent}%</span> : null}
               </p>
             ) : null}
             {header === "progress" && (
               <div
-                className="flex h-1.5 gap-1"
+                className="h-2 overflow-hidden rounded-full bg-white/10"
                 role="progressbar"
+                aria-label="Onboarding progress"
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={Math.round(progress * 100)}
+                aria-valuenow={percent}
               >
-                {STEP_ORDER.map((step, position) => {
-                  const reached = stepIndex >= 0 ? position <= stepIndex : position / STEP_ORDER.length < progress;
-                  const current = position === stepIndex;
-                  return (
-                    <span
-                      key={step}
-                      className={cn(
-                        "h-full flex-1 rounded-full transition-all duration-700",
-                        reached ? "progress-fill" : "bg-white/10",
-                        current && "seg-current",
-                      )}
-                    />
-                  );
-                })}
+                <div className="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${percent}%`, background: "linear-gradient(90deg, #2455ff 0%, #7040ff 60%, #a020ff 100%)" }} />
               </div>
             )}
           </div>
           <ApplicationPreview />
         </div>
       )}
-      <div className="mx-auto flex w-full max-w-[660px] flex-1 flex-col items-stretch gap-7 px-5 pb-24 pt-2 sm:pt-6">
+      <div className="mx-auto flex w-full max-w-[660px] flex-1 flex-col items-stretch gap-4 px-5 pb-10 pt-2 sm:pt-4">
         <section className="agent-in">
           <AgentPanel bubble={bubble} rocketSize={rocketSize} showRocket={rocket !== "none"} />
         </section>
@@ -271,7 +210,7 @@ export function Screen({
             </div>
           ) : null}
           {footer ? (
-            <div ref={footerRef} className="mt-6 w-full">
+            <div ref={footerRef} className="mt-4 w-full">
               {footer}
             </div>
           ) : null}

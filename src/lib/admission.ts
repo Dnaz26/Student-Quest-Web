@@ -1,33 +1,19 @@
-export const ADMISSION_LABEL = "Model estimate, not a guaranteed result";
+export const ADMISSION_LABEL = "Provisional model estimate—not a validated admission probability";
+export const ADMISSION_MODEL_VERSION = 2;
 
-function halfUp(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  const shifted = value >= 0 ? value + 1e-10 : value - 1e-10;
-  return Math.sign(shifted) * Math.round(Math.abs(shifted));
-}
-
-function clampChance(value: number): number {
-  return Math.min(100, Math.max(0, halfUp(value)));
-}
-
-function decayConstant(rate: number): number {
-  return 0.04 + 0.03 * ((100 - rate) / 100);
-}
-
+/**
+ * Acceptance-rate-anchored odds model. Product assumptions, NOT fitted coefficients:
+ * OVR 75 anchors to the published institutional rate; each 20 OVR changes odds by e.
+ * This avoids the previous hard cutoff and the guarantee at OVR 100.
+ * A published institutional rate is not an individual's applicant-pool baseline.
+ * Outcome data is required to calibrate this model before probability claims.
+ */
 export function admissionChance(rate: number | null, userScore: number): number | null {
-  if (rate == null || !Number.isFinite(rate) || rate < 0) return null;
-  if (rate >= 100) return 100;
-  const score = Number.isFinite(userScore) ? userScore : 0;
-  const k = decayConstant(rate);
-  if (rate === 0) {
-    if (score >= 100) return 100;
-    const raw = score <= 0 ? 10 * Math.exp(-k * 100) : 10 * Math.exp(-k * (100 - score));
-    return clampChance(Math.max(0.5, raw));
-  }
-  const floor = 100 - rate;
-  let raw: number;
-  if (score <= 0) raw = Math.max(0.5, 10 * Math.exp(-k * floor));
-  else if (score >= floor) raw = Math.min(100, Math.max(10, 10 + ((score - floor) / rate) * 90));
-  else raw = Math.max(0.5, 10 * Math.exp(-k * (floor - score)));
-  return clampChance(raw);
+  if (rate == null || !Number.isFinite(rate) || rate <= 0 || rate > 100 || !Number.isFinite(userScore)) return null;
+  const score = Math.max(0, Math.min(100, userScore));
+  const baseline = Math.min(0.999, rate / 100);
+  const logOdds = Math.log(baseline / (1 - baseline)) + (score - 75) / 20;
+  const estimate = 100 / (1 + Math.exp(-logOdds));
+  // Display resolution bounds, not confidence bounds. Avoid impossible/guaranteed claims.
+  return Math.max(0.1, Math.min(99.9, Math.round((estimate + 1e-10) * 10) / 10));
 }

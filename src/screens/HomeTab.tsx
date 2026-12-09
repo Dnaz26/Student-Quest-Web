@@ -10,7 +10,7 @@ import { HIGH_SCHOOLS, MAJORS } from "@/onboarding/data";
 import { useOnboarding } from "@/onboarding/store";
 import type { ClassSlot, ExamScore, ImprovementSeries, Letter, Profile } from "@/onboarding/types";
 import { tierFor } from "@/lib/rank";
-import { activityScores, displayedScores, gradeName, isSenior, recomputeScores } from "@/lib/scoring";
+import { activityScores, displayedScores, gradeName, isSenior, recomputeScores, withScoringEvidence } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
 import { boundPhotoFrame, DEFAULT_PHOTO_FRAME, readPhotoFrame } from "@/lib/photoFrame";
 import type { PhotoFrame } from "@/onboarding/types";
@@ -56,11 +56,11 @@ export function HomeTab({ setTab, onSheet, onOpenRanks }: { setTab: (tab: Tab) =
   }, [onSheet, sheet]);
 
   function commit(patch: Partial<Profile>) {
-    const next = { ...profile, ...patch };
+    const next = withScoringEvidence(profile, patch);
     const savedScores = recomputeScores(next);
     const rankTier = tierFor(savedScores.overall).name;
     const improvementSeries = pushSeries(next.improvementSeries, savedScores);
-    const full = { ...patch, savedScores, rankTier, improvementSeries };
+    const full = { ...patch, improvementEvidence: next.improvementEvidence, savedScores, rankTier, improvementSeries };
     update(full);
     void saveHomeProfile({ ...next, ...full });
   }
@@ -499,6 +499,7 @@ function AcademicsEditor({ profile, onSave }: { profile: Profile; onSave: (patch
 function TestingEditor({ profile, onSave }: { profile: Profile; onSave: (patch: Partial<Profile>) => void }) {
   const [sat, setSat] = useState(profile.sat);
   const [act, setAct] = useState(profile.act);
+  const [testOptional, setTestOptional] = useState(profile.testOptional ?? false);
   const [apTests, setAp] = useState<ExamScore[]>(profile.apTests.length ? profile.apTests : [{ name: "", score: "" }]);
   const [ibTests, setIb] = useState<ExamScore[]>(profile.ibTests.length ? profile.ibTests : [{ name: "", score: "" }]);
   return (
@@ -507,6 +508,7 @@ function TestingEditor({ profile, onSave }: { profile: Profile; onSave: (patch: 
       onSubmit={(event) => {
         event.preventDefault();
         onSave({
+          testOptional,
           sat: sat.trim(),
           act: act.trim(),
           apTests: apTests.filter((exam) => exam.name.trim()),
@@ -514,6 +516,8 @@ function TestingEditor({ profile, onSave }: { profile: Profile; onSave: (patch: 
         });
       }}
     >
+      <label className="flex items-center gap-2"><input type="checkbox" checked={testOptional} onChange={(event) => setTestOptional(event.target.checked)} />Use test-optional OVR weights</label>
+      <p className="text-sm">SAT/ACT contributes 85% of Testing; AP/IB contributes 15%.</p>
       <Field label="SAT" value={sat} onChange={setSat} />
       <Field label="ACT" value={act} onChange={setAct} />
       <p className="text-[13px] font-extrabold tracking-[0.12em] text-[#8ea0ff]">AP</p>

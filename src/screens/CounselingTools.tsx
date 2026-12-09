@@ -596,7 +596,7 @@ function PlanTool({ profile, saved, onSave, onProfile }: { profile: Profile; sav
   return (
     <div>
       <h3 className="text-[24px] font-black">{name || "Your path"}</h3>
-      <p className="mt-2 text-[15px] font-semibold">Current admission chance: {chance == null ? "—" : `${chance}%`}</p>
+      <p className="mt-2 text-[15px] font-semibold">Current model estimate: {chance == null ? "—" : `${chance}%`}</p>
       {chance != null ? <EstimateNote className="mt-1" /> : null}
       {higher != null && benchmark ? <p className="mt-1 text-[15px] font-semibold">At SAT {benchmark.high} or ACT {benchmark.act}, that chance becomes {higher}%.</p> : null}
       <p className={cn(navy, "mt-3 px-3 py-3 text-[14px] font-semibold")}>
@@ -726,7 +726,7 @@ function ForYouTool({ profile, saved, onSave }: { profile: Profile; saved: unkno
             <span className="min-w-0 flex-1">
               <span className="block font-black">{row.school.name}</span>
               <span className="block text-[12px] font-semibold text-white/60">{locationLine(row.school)}</span>
-              {open === row.school.name ? <span className="mt-1 block text-[13px] font-semibold">{row.chance}% chance. It matches {major} and the campus you described. Model estimate, not a guaranteed result.</span> : null}
+              {open === row.school.name ? <span className="mt-1 block text-[13px] font-semibold">{row.chance}% chance. It matches {major} and the campus you described. Provisional estimate; not a validated admission probability.</span> : null}
             </span>
             <span className="font-black">{row.chance}%</span>
           </button>

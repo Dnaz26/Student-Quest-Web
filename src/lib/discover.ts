@@ -1,6 +1,6 @@
 import type { DiscoverFilters, Profile } from "@/onboarding/types";
 import { MAJORS } from "@/onboarding/data";
-import { admissionChance } from "@/lib/admission";
+import { admissionChance, ADMISSION_LABEL } from "@/lib/admission";
 import { collegeSearchAlias, type CatalogCollege } from "@/lib/collegeSearch";
 import { getSupabase } from "@/lib/supabase";
 
@@ -58,10 +58,8 @@ const STATE_NAMES: Record<string, string> = {
 const NAME_TO_ABBREV = Object.fromEntries(Object.entries(STATE_NAMES).map(([abbrev, name]) => [name.toLowerCase(), abbrev]));
 
 const SHARES: Record<RankedList, { fit: number; chance: number }> = {
-  forYou: { fit: 0.6, chance: 0.4 },
-  safety: { fit: 0.7, chance: 0.3 },
-  target: { fit: 0.65, chance: 0.35 },
-  reach: { fit: 0.75, chance: 0.25 },
+  forYou: { fit: 0.3, chance: 0.7 }, safety: { fit: 0.3, chance: 0.7 },
+  target: { fit: 0.3, chance: 0.7 }, reach: { fit: 0.3, chance: 0.7 },
 };
 
 type FunPattern = { includes: string[]; excludes: string[]; selective: boolean };
@@ -120,6 +118,9 @@ export type SearchHit = { college: CatalogCollege; percent: number | null };
 
 export function blankFilters(): DiscoverFilters {
   return {
+    campusFormat: "any",
+    religiousAffiliation: "",
+    studentBody: "any",
     location: "any",
     region: "any",
     major: "",
@@ -163,6 +164,11 @@ export function normalizeFilters(raw: unknown): DiscoverFilters {
   const miles = typeof row.distanceMiles === "number" && Number.isFinite(row.distanceMiles) ? row.distanceMiles : blank.distanceMiles;
   return {
     ...blank,
+    homeCoordinates: readCoordinates(row.homeCoordinates),
+    campusFormat: choice(row.campusFormat, ["any", "online", "in-person"] as const, "any"),
+    religiousAffiliation: typeof row.religiousAffiliation === "string" ? row.religiousAffiliation.trim() : "",
+    studentBody: choice(row.studentBody, ["any", "women", "men", "coed"] as const, "any"),
+    nearbyPlaces: typeof row.nearbyPlaces === "number" && Number.isFinite(row.nearbyPlaces) ? Math.max(0, Math.min(10, row.nearbyPlaces)) : undefined,
     location: choice(row.location, ["in", "out", "any"] as const, blank.location),
     region: choice(row.region, ["any", "Northeast", "Southeast", "Midwest", "Southwest", "West Coast", "International"] as const, blank.region),
     major: typeof row.major === "string" ? row.major : "",
@@ -361,7 +367,7 @@ export function rankedDecks(
     const ranked = rows
       .filter((row) => list === "forYou" || (row.chance != null && admits(list, row.chance)))
       .map((row) => ({ ...row, final: row.chance == null ? -1 : share.fit * row.fit + share.chance * (row.chance / 100) }))
-      .sort((left, right) => (list === "forYou" ? forYouOrder(left, right) : selectivityOrder(left, right)));
+      .sort(forYouOrder);
     decks[list] = ranked.map((row) => row.college);
   }
   return decks;
@@ -374,6 +380,7 @@ export function scoreCollege(
   userScore: number,
   home: string,
 ): CollegeScore | null {
+  if (!passesHard(college, filters, home)) return null;
   const chance = admissionChance(college.acceptancePercent, userScore);
   if (chance == null) return null;
   const fit = fitFrom(contributions(college, filters, home), true);
@@ -384,8 +391,8 @@ export function scoreCollege(
   const lines = [
     `${overall}% overall match`,
     `${fitPercent}% preference fit`,
-    `${chance}% estimated admission chance`,
-    "Model estimate, not a guaranteed result",
+    `${chance}% provisional estimate`,
+    ADMISSION_LABEL,
   ];
   if (fit.matched.length) lines.push(`Strong matches: ${fit.matched.join(", ")}`);
   return { overall, fit: fitPercent, chance, matched: fit.matched, unmatched: fit.unmatched, waiting, lines };
@@ -404,9 +411,9 @@ export function searchColleges(
     .filter((college) => college.name.toLowerCase().includes(needle) || college.city.toLowerCase().includes(needle))
     .map((college) => {
       const chance = admissionChance(college.acceptancePercent, userScore);
-      if (chance == null) return { college, percent: null };
-      const fit = fitFrom(contributions(college, filters, home), false).score;
-      return { college, percent: displayPercent(0.6 * (chance / 100) + 0.4 * fit) };
+      if (chance == null || !passesHard(college, filters, home)) return { college, percent: null };
+      const fit = fitFrom(contributions(college, filters, home), true).score;
+      return { college, percent: displayPercent(0.7 * (chance / 100) + 0.3 * fit) };
     })
     .sort((left, right) => {
       const leftPercent = left.percent ?? -1;
@@ -513,9 +520,6 @@ function forYouOrder(
   left: { final: number; fit: number; chance: number | null; tuition: number | null; college: CatalogCollege },
   right: { final: number; fit: number; chance: number | null; tuition: number | null; college: CatalogCollege },
 ): number {
-  const leftAcademics = [left.college.averageSat, left.college.averageAct, left.college.averageGpa].filter((value) => value != null).length;
-  const rightAcademics = [right.college.averageSat, right.college.averageAct, right.college.averageGpa].filter((value) => value != null).length;
-  if (Boolean(leftAcademics) !== Boolean(rightAcademics)) return rightAcademics - leftAcademics;
   if (left.final !== right.final) return right.final - left.final;
   if (left.fit !== right.fit) return right.fit - left.fit;
   if (left.chance !== right.chance) return (right.chance ?? -1) - (left.chance ?? -1);
@@ -545,34 +549,32 @@ function displayPercent(unit: number): number {
   return Math.round(clamped * 100);
 }
 
-function passesHard(college: CatalogCollege, filters: DiscoverFilters, home: string): boolean {
+/** Unknown data cannot satisfy a MUST. Soft preferences never remove a school. */
+export function passesHard(college: CatalogCollege, filters: DiscoverFilters, home: string): boolean {
   const school = stateAbbrev(college.state);
-  if (filters.location === "in" && school && home && school !== home) return false;
-  if (filters.location === "out" && school && home && school === home) return false;
-  if (filters.region !== "any" && school) {
-    const region = regionOf(school);
-    if (region && region !== filters.region) return false;
-  }
-  if (filters.size !== "any") {
-    const size = sizeTier(college.enrollment);
-    if (size && size !== filters.size) return false;
-  }
-  if (filters.campus !== "any") {
-    const campus = campusTier(college.setting);
-    if (campus && campus !== filters.campus) return false;
-  }
-  if (filters.ownership !== "any") {
-    const ownership = ownershipOf(college.schoolType);
-    if (ownership && ownership !== filters.ownership) return false;
-  }
-  if (filters.tuitionMax < TUITION_CAP && college.tuition != null && college.tuition > filters.tuitionMax) return false;
+  const homeState = stateAbbrev(home);
+  if (filters.location !== "any" && (!school || !homeState)) return false;
+  if (filters.location === "in" && school !== homeState) return false;
+  if (filters.location === "out" && school === homeState) return false;
+  if (filters.region !== "any" && regionOf(school) !== filters.region) return false;
   if (!placeMatches(`${college.city}, ${college.state}`, filters.specificPlace)) return false;
-  if (filters.major.trim() && college.programs?.length && !programMatches(filters.major, college.programs)) return false;
-  const miles = milesBetweenStates(home, college.state);
-  if (miles != null && !distanceFits(miles, filters)) return false;
-  if (filters.netCostOn && college.netCost != null && college.netCost > filters.netCostMax) return false;
-  if (!acceptanceFits(college.acceptancePercent, filters.acceptance)) return false;
-  return true;
+  if (filters.major.trim() && filters.major !== "Undecided" && (!college.programs?.length || !programMatches(filters.major, college.programs))) return false;
+  const cost = school === homeState ? college.totalCostInState : college.totalCostOutOfState;
+  if (filters.tuitionMax < TUITION_CAP && (cost == null || !Number.isFinite(cost) || cost > filters.tuitionMax)) return false;
+  if (filters.netCostOn && (college.netCost == null || !Number.isFinite(college.netCost) || college.netCost > filters.netCostMax)) return false;
+  if (filters.aid && college.financialAid !== true) return false;
+  if (filters.merit && college.meritAid !== true) return false;
+  if (filters.need && college.needAid !== true) return false;
+  if (filters.highAid && college.highAid !== true) return false;
+  if (filters.campusFormat && filters.campusFormat !== "any" && !college.campusFormats?.includes(filters.campusFormat)) return false;
+  if (filters.religiousAffiliation?.trim() && college.religiousAffiliation?.toLowerCase() !== filters.religiousAffiliation.trim().toLowerCase()) return false;
+  if (filters.studentBody && filters.studentBody !== "any" && college.studentBody !== filters.studentBody) return false;
+  if (filters.distance !== "any" || filters.distanceMiles < DISTANCE_ANY) {
+    const origin = filters.homeCoordinates;
+    const miles = origin ? coordinateDistance(origin.latitude, origin.longitude, college.latitude, college.longitude) : null;
+    if (miles == null || !distanceFits(miles, filters)) return false;
+  }
+  return acceptanceFits(college.acceptancePercent, filters.acceptance);
 }
 
 function acceptanceFits(rate: number | null, band: DiscoverFilters["acceptance"]): boolean {
@@ -610,22 +612,15 @@ function distanceFits(miles: number, filters: DiscoverFilters): boolean {
   return true;
 }
 
-function contributions(college: CatalogCollege, filters: DiscoverFilters, home: string): Contribution[] {
+function contributions(college: CatalogCollege, filters: DiscoverFilters, _home: string): Contribution[] {
   const items: Contribution[] = [];
-  if (filters.major.trim()) items.push({ name: "major", weight: 20, match: majorMatch(college, filters.major) });
-  if (filters.location !== "any" || filters.region !== "any") items.push({ name: "location", weight: 10, match: locationMatch(college, filters, home) });
-  if (filters.ownership !== "any") items.push({ name: "public or private", weight: 5, match: ownershipMatch(college, filters.ownership) });
-  if (filters.size !== "any") items.push({ name: "size", weight: 5, match: sizeMatch(college, filters.size) });
-  if (filters.campus !== "any") items.push({ name: "campus", weight: 5, match: campusMatch(college, filters.campus) });
-  if (filters.distance !== "any" || filters.distanceMiles < DISTANCE_ANY) items.push({ name: "distance", weight: 5, match: distanceMatch(college, filters, home) });
-  if (filters.tuitionMax < TUITION_CAP) items.push({ name: "cost", weight: 20, match: costMatch(college, filters.tuitionMax) });
-  else if (filters.netCostOn) items.push({ name: "cost", weight: 20, match: null });
-  if (filters.careers || filters.salary) items.push({ name: "career outcomes", weight: 10, match: null });
-  if (filters.internships) items.push({ name: "internships", weight: 5, match: null });
-  if (filters.aid || filters.merit || filters.need || filters.highAid) items.push({ name: "financial aid", weight: 5, match: null });
-  if (filters.research || filters.campusLife.includes("Research Focused")) items.push({ name: "research", weight: 4, match: null });
-  if (filters.clubs) items.push({ name: "clubs", weight: 3, match: null });
-  if (filters.sports || filters.campusLife.includes("Big Sports School")) items.push({ name: "sports", weight: 3, match: null });
+  if (filters.ownership !== "any") items.push({ name: "public or private", weight: 10, match: ownershipMatch(college, filters.ownership) });
+  const wantedLife = [...new Set([...filters.campusLife,
+    ...(filters.sports ? ["Big Sports School"] : []), ...(filters.research ? ["Research Focused"] : []), ...(filters.clubs ? ["Clubs"] : [])])];
+  if (wantedLife.length) items.push({ name: "campus life", weight: 30, match: college.campusLife == null ? null : wantedLife.filter((item) => college.campusLife!.includes(item)).length / wantedLife.length });
+  if (filters.campus !== "any") items.push({ name: "campus", weight: 30, match: campusMatch(college, filters.campus) });
+  if (filters.size !== "any") items.push({ name: "size", weight: 20, match: sizeMatch(college, filters.size) });
+  if (filters.nearbyPlaces != null) items.push({ name: "nearby places", weight: 10, match: college.nearbyPlacesScore == null ? null : Math.max(0, 1 - Math.abs(college.nearbyPlacesScore - filters.nearbyPlaces) / 10) });
   return items;
 }
 
@@ -663,7 +658,7 @@ function fitFrom(items: Contribution[], neutral: boolean): { score: number; matc
     if (match >= 0.5) matched.push(item);
     else unmatched.push(item);
   }
-  const score = !measurable ? (neutral ? 0.5 : 0) : Math.min(1, Math.max(0, possible > 0 ? earned / possible : 0));
+  const score = !measurable ? (items.length === 0 && neutral ? 0.5 : 0) : Math.min(1, Math.max(0, possible > 0 ? earned / possible : 0));
   const order = (left: Contribution, right: Contribution) => right.weight - left.weight || left.name.localeCompare(right.name);
   return {
     score,
@@ -780,4 +775,18 @@ function regionOf(abbrev: string): string | null {
   }
   if (OTHER_STATES.includes(abbrev)) return "Other";
   return "International";
+}
+
+export function coordinateDistance(lat1: number, lon1: number, lat2?: number | null, lon2?: number | null): number | null {
+  if (lat2 == null || lon2 == null || ![lat1,lon1,lat2,lon2].every(Number.isFinite) || Math.abs(lat1)>90 || Math.abs(lat2)>90 || Math.abs(lon1)>180 || Math.abs(lon2)>180) return null;
+  const rad = (v: number) => v * Math.PI / 180;
+  const a = Math.sin(rad(lat2-lat1)/2)**2 + Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(rad(lon2-lon1)/2)**2;
+  return 3958.8 * 2 * Math.asin(Math.sqrt(Math.min(1,a)));
+}
+
+function readCoordinates(value: unknown): DiscoverFilters["homeCoordinates"] {
+  if (!value || typeof value !== "object") return undefined;
+  const point = value as { latitude?: number; longitude?: number };
+  if (typeof point.latitude !== "number" || typeof point.longitude !== "number" || coordinateDistance(point.latitude, point.longitude, point.latitude, point.longitude) == null) return undefined;
+  return { latitude: point.latitude, longitude: point.longitude };
 }

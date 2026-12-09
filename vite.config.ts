@@ -1,3 +1,4 @@
+import { collegeCatalogPage } from "./server/collegeCatalog";
 import path from "path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { defineConfig, loadEnv, type Plugin } from "vite";
@@ -15,9 +16,18 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
-function questyApi(keys: { openai: string; deepseek: string; stripe: string }): Plugin {
+function questyApi(keys: { openai: string; deepseek: string; stripe: string; catalog: string }): Plugin {
   const handle = async (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => {
     const url = req.url?.split("?")[0];
+    if (url === "/api/colleges" && req.method === "GET") {
+      try {
+        const query = new URL(req.url ?? "/", "http://localhost").searchParams;
+        const rows = await collegeCatalogPage(keys.catalog, Number(query.get("offset") ?? 0), Number(query.get("limit") ?? 250));
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify(rows));
+      } catch { res.statusCode = 503; res.end(JSON.stringify({ error: "College catalog unavailable" })); }
+      return;
+    }
     if (url?.startsWith("/api/billing/") && req.method === "POST") {
       let body: Record<string, string | undefined> = {};
       try {
@@ -73,7 +83,7 @@ function questyApi(keys: { openai: string; deepseek: string; stripe: string }): 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
-    plugins: [react(), tailwindcss(), questyApi({ openai: env.OPENAI_API_KEY || "", deepseek: env.DEEPSEEK_API_KEY || "", stripe: env.STRIPE_SECRET_KEY || "" })],
+    plugins: [react(), tailwindcss(), questyApi({ openai: env.OPENAI_API_KEY || "", deepseek: env.DEEPSEEK_API_KEY || "", stripe: env.STRIPE_SECRET_KEY || "", catalog: env.VITE_SUPABASE_ANON_KEY || "" })],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

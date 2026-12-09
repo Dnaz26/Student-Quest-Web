@@ -14,6 +14,14 @@ import {
   type Profile,
 } from "./types";
 
+import { recomputeScores, withScoringEvidence } from "@/lib/scoring";
+import { tierFor } from "@/lib/rank";
+
+function normalizeScores(profile: Profile): Profile {
+  const savedScores = recomputeScores(profile);
+  return { ...profile, savedScores, rankTier: tierFor(savedScores.overall).name };
+}
+
 const STORAGE_KEY = "sq-onboarding-v1";
 
 type Saved = {
@@ -79,7 +87,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     if (saved) {
       setLocale(saved.locale);
       setStack(saved.stack);
-      setProfile(saved.profile);
+      setProfile(normalizeScores(saved.profile));
     }
     setHydrated(true);
   }, []);
@@ -106,12 +114,9 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       frameId: frameKey(frame),
       progress: progressFor(frame),
       profile,
-      update: (patch) => setProfile((current) => ({ ...current, ...patch })),
+      update: (patch) => setProfile((current) => normalizeScores(withScoringEvidence(current, patch))),
       updateDetail: (key, detail) =>
-        setProfile((current) => ({
-          ...current,
-          details: { ...current.details, [key]: detail },
-        })),
+        setProfile((current) => normalizeScores(withScoringEvidence(current, { details: { ...current.details, [key]: detail } }))),
       push: (next) => setStack((current) => [...current, next]),
       back: () => setStack((current) => (current.length > 1 ? current.slice(0, -1) : current)),
       go: (frames) => setStack(frames.length > 0 ? frames : [{ step: "welcome" }]),

@@ -1,3 +1,4 @@
+import { blankFilters, rankedDecks, scoreCollege } from "./discover";
 import type { Profile } from "@/onboarding/types";
 import { MAJORS } from "@/onboarding/data";
 import { admissionChance } from "./admission";
@@ -349,51 +350,25 @@ function majorJobs(title: string): string[] {
 }
 
 export function oddsCall(chance: number): string {
-  if (chance >= 70) return "Questy's call: apply. This is a likely school.";
-  if (chance >= 30) return "Questy's call: apply as a target.";
+  if (chance >= 80) return "Questy's call: apply. This is a likely school.";
+  if (chance >= 50) return "Questy's call: apply as a target.";
   return "Questy's call: keep it as a reach.";
 }
 
-const WARM = new Set(["FL", "TX", "AZ", "CA", "HI", "GA", "LA", "AL", "SC", "NV", "NM", "Florida", "Texas", "Arizona", "California"]);
-const COLD = new Set(["MN", "WI", "MI", "ME", "VT", "NH", "ND", "SD", "MT", "AK", "WY", "Minnesota", "Wisconsin", "Michigan", "Maine"]);
-
 export function forYouSchools(colleges: CatalogCollege[], answers: Record<string, string>, overall: number, homeState: string) {
-  const reachable = colleges.flatMap((school) => {
-    const chance = admissionChance(school.acceptancePercent, overall);
-    if (chance == null || chance < 30) return [];
-    return [{ school, chance }];
-  });
-  const ranked = reachable.filter(({ school }) => {
-    const setting = (school.setting ?? "").toLowerCase();
-    const campus = (answers.campus ?? "").toLowerCase();
-    if (campus.includes("city") && setting && !/city|urban/.test(setting)) return false;
-    if (campus.includes("neighborhood") && setting && !/suburb/.test(setting)) return false;
-    if (campus.includes("quiet") && setting && !/rural|town/.test(setting)) return false;
-    const size = (answers.size ?? "").toLowerCase();
-    if (size.includes("large") && school.enrollment && school.enrollment < 15000) return false;
-    if (size.includes("small") && school.enrollment && school.enrollment >= 8000) return false;
-    const sector = (answers.sector ?? "").toLowerCase();
-    const type = (school.schoolType ?? "").toLowerCase();
-    if (sector.includes("public") && type.includes("private")) return false;
-    if (sector === "private" && type.includes("public")) return false;
-    const cost = (answers.cost ?? "").toLowerCase();
-    if (cost.includes("afford") && school.tuition && school.tuition > 35000) return false;
-    if ((answers.home ?? "") === "Yes" && homeState && school.state && school.state.toLowerCase() !== homeState.toLowerCase()) return false;
-    const weather = (answers.weather ?? "").toLowerCase();
-    if (weather === "warm" && school.state && !WARM.has(school.state)) return false;
-    if (weather === "cold" && school.state && !COLD.has(school.state)) return false;
-    return true;
-  });
-  const pool = ranked.length ? ranked : reachable;
-  const priority = (answers.priority ?? "").toLowerCase();
-  return pool
-    .map((row) => {
-      let sort = row.chance;
-      if (priority.includes("major")) sort += 10;
-      return { ...row, sort };
-    })
-    .sort((left, right) => right.sort - left.sort)
-    .slice(0, 12);
+  const filters = blankFilters();
+  const campus = (answers.campus ?? "").toLowerCase();
+  filters.campus = campus.includes("city") ? "urban" : campus.includes("neighborhood") ? "suburban" : campus.includes("quiet") ? "rural" : "any";
+  const size = (answers.size ?? "").toLowerCase();
+  filters.size = size.includes("large") ? "large" : size.includes("small") ? "small" : "any";
+  const sector = (answers.sector ?? "").toLowerCase();
+  filters.ownership = sector.includes("public") ? "public" : sector === "private" ? "private" : "any";
+  filters.location = answers.home === "Yes" ? "in" : "any";
+  if ((answers.cost ?? "").toLowerCase().includes("afford")) filters.tuitionMax = 35000;
+  return rankedDecks(colleges, filters, overall, homeState).forYou.flatMap((school) => {
+    const result = scoreCollege(school, filters, "forYou", overall, homeState);
+    return result ? [{ school, chance: result.chance, sort: result.overall }] : [];
+  }).slice(0, 12);
 }
 
 export function money(value: number | null): string {

@@ -1,6 +1,6 @@
 import { saveHomeProfile } from "@/lib/account";
 import { tierFor } from "@/lib/rank";
-import { recomputeScores } from "@/lib/scoring";
+import { recomputeScores, withScoringEvidence } from "@/lib/scoring";
 import { saveMetrics } from "@/lib/update";
 import type { Profile } from "@/onboarding/types";
 
@@ -8,7 +8,7 @@ const LABEL: Record<string, string> = { sat: "SAT", act: "ACT", gpaUnweighted: "
 
 /** Writes metric changes, recomputes OVR and pillars, and saves. Returns the full patch to apply. */
 export function commitMetrics(current: Profile, patch: Partial<Profile>): Partial<Profile> {
-  const next = { ...current, ...patch };
+  const next = withScoringEvidence(current, patch);
   const savedScores = recomputeScores(next);
   const rankTier = tierFor(savedScores.overall).name;
   const add = (values: number[], value: number) => [...values, value].slice(-8);
@@ -21,7 +21,7 @@ export function commitMetrics(current: Profile, patch: Partial<Profile>): Partia
     testing: add(series.testing, savedScores.testing),
     recommendations: add(series.recommendations, savedScores.recommendations),
   };
-  const full = { ...patch, savedScores, rankTier, improvementSeries };
+  const full = { ...patch, improvementEvidence: next.improvementEvidence, savedScores, rankTier, improvementSeries };
   const stored = { ...next, ...full };
   void saveHomeProfile(stored).catch(() => undefined);
   void saveMetrics(stored).catch(() => undefined);

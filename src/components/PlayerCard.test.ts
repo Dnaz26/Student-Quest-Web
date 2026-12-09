@@ -30,7 +30,7 @@ describe("Home player card rank boundaries", () => {
       name: "Jordan Lee", username: "jordan", photo: "", photoFrame: DEFAULT_PHOTO_FRAME,
       year: "Junior", ovr, onPhoto() {}, onProfile() {}, onRank() {}, onYear() {},
     }));
-    expect(markup).toContain(`/rank-cards/${asset}-v1.png`);
+    expect(markup).toContain(`/rank-cards/${asset}-v1.webp`);
     expect(markup).toContain(`Rank ${label}`);
     expect(markup).toContain(`data-score="${ovr}"`);
     expect(markup).toContain("jordan");

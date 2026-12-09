@@ -435,7 +435,7 @@ function IntakeCard({
           onChange={(distance) => patch({ distance, distanceMiles: milesForBand(distance) })}
         />
       </Section>
-      <Section title="Tuition">
+      <Section title="Maximum annual cost">
         <Choices
           value={String(draft.tuitionMax)}
           options={[
@@ -570,7 +570,7 @@ function FilterSheet({
         <Section title="TUITION COST">
           <p className="mb-2 text-[16px] font-black">{draft.tuitionMax >= TUITION_CAP ? "No limit" : money(draft.tuitionMax)}</p>
           <input
-            aria-label="Tuition cost"
+            aria-label="Maximum annual cost"
             type="range"
             min={0}
             max={TUITION_CAP}
@@ -760,7 +760,7 @@ function CardStack({
     <div className="discover-deck pb-28 md:pb-10">
       <div className="discover-card-wrap relative mx-auto max-w-[720px]">
         <SchoolCard college={college} onOpen={onOpen}>
-          <div className={cn("discover-match-value", chanceClass)} aria-label={chance == null ? "Admission chance unavailable" : `${chance}% estimated admission chance`}>{chance == null ? "—" : `${chance}%`}</div>
+          <div className={cn("discover-match-value", chanceClass)} aria-label={chance == null ? "Admission chance unavailable" : `${chance}% provisional model estimate`}>{chance == null ? "—" : `${chance}%`}</div>
           <div className="discover-school-mark"><SchoolMark name={college.name} domain={college.domain} logoUrl={college.logoUrl} large /></div>
           <h2 className="discover-school-name">{college.name}</h2>
           <p className="discover-location">{[college.city, college.state].filter(Boolean).join(", ") || "United States"}</p>
@@ -1114,7 +1114,7 @@ function ListEmpty({ pill, onReview, onForYou, onRestart }: { pill: DiscoverPill
     return (
       <Empty
         title="You're all caught up"
-        body="Passed schools and favorites stay out of this list. A school stays here when it has a published admission estimate."
+        body="No more verified matches. Required filters exclude schools with missing data; saved and passed schools are hidden. Broaden your filters or review again."
         action="Review again"
         onAction={onReview}
       />
@@ -1122,7 +1122,7 @@ function ListEmpty({ pill, onReview, onForYou, onRestart }: { pill: DiscoverPill
   }
   const copy =
     pill === "Safety"
-      ? ["No safety schools", "A safety school needs an admission chance of at least 80%."]
+      ? ["No safety schools", "This list uses model estimates of at least 80%; admission is never guaranteed."]
       : pill === "Target"
         ? ["No target schools", "Target schools run from 50% through 79%."]
         : ["No reach schools", "Reach keeps a chance under 50%."];

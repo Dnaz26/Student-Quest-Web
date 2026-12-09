@@ -1,6 +1,8 @@
+import { welcomeArtwork } from "@/assets/welcomeArtwork";
+import { OnboardingSheet } from "@/components/OnboardingSheet";
 import { useMemo, useState } from "react";
-import { Calendar, ChevronLeft, ChevronRight, MapPin, Search } from "lucide-react";
-import { InstagramIcon, NumberBadge, TikTokIcon, YouTubeIcon } from "@/components/icons";
+import { UsersRound, Ellipsis, Calendar, ChevronLeft, ChevronRight, MapPin, Search } from "lucide-react";
+import { GoogleIcon, SnapchatIcon, InstagramIcon, NumberBadge, TikTokIcon, YouTubeIcon } from "@/components/icons";
 import { ActionButton, Chip, Screen, SearchField, Toggle } from "@/components/ui";
 import {
   ASSETS,
@@ -20,6 +22,10 @@ export function DiscoveryScreen() {
     tiktok: <TikTokIcon />,
     instagram: <InstagramIcon />,
     youtube: <YouTubeIcon />,
+    google: <GoogleIcon />,
+    snapchat: <SnapchatIcon />,
+    friends: <UsersRound className="h-6 w-6 text-white" aria-hidden="true" />,
+    other: <Ellipsis className="h-6 w-6 text-white" aria-hidden="true" />,
   };
   return (
     <Screen
@@ -71,7 +77,7 @@ export function GenderScreen() {
       }
     >
       <div className="grid grid-cols-2 gap-4 sm:gap-5">
-        {options.map((option, index) => {
+        {options.map((option) => {
           const selected = profile.gender === option.id;
           return (
             <button
@@ -83,46 +89,17 @@ export function GenderScreen() {
               className={cn("gender-card tilt", `gender-${option.hue}`, selected && "gender-on")}
             >
               <span className="gender-orb">
-                <GenderGlyph kind={option.id} />
+                <img src={option.id === "male" ? welcomeArtwork.alex : welcomeArtwork.maya} alt="" className="gender-portrait" />
               </span>
               <span className="relative mt-5 text-[22px] font-semibold tracking-[-0.02em]" style={{ fontFamily: "var(--display)" }}>
                 {t(option.label)}
               </span>
-              <span className="relative mt-1 text-[12px] text-[var(--ink-3)]">Press {index + 1}</span>
               <span className="gender-check" aria-hidden="true">✓</span>
             </button>
           );
         })}
       </div>
     </Screen>
-  );
-}
-
-/** Crisp, glowing ♂ / ♀ marks drawn as gradient strokes. */
-function GenderGlyph({ kind }: { kind: "male" | "female" }) {
-  const id = `g-${kind}`;
-  const from = kind === "male" ? "#bfe3ff" : "#ffd1ec";
-  const to = kind === "male" ? "#3b82f6" : "#c084fc";
-  return (
-    <svg viewBox="0 0 100 100" className="relative h-[62%] w-[62%] drop-shadow-[0_6px_18px_rgba(0,0,0,.45)]" aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={from} />
-          <stop offset="100%" stopColor={to} />
-        </linearGradient>
-      </defs>
-      {kind === "male" ? (
-        <g fill="none" stroke={`url(#${id})`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="42" cy="58" r="22" />
-          <path d="M58 42 L80 20 M62 20 H80 V38" />
-        </g>
-      ) : (
-        <g fill="none" stroke={`url(#${id})`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="50" cy="38" r="22" />
-          <path d="M50 60 V88 M38 76 H62" />
-        </g>
-      )}
-    </svg>
   );
 }
 
@@ -231,11 +208,8 @@ export function DemographicsScreen() {
       }
       overlay={
         stateOpen ? (
-          <div className="absolute inset-0 z-30 flex flex-col bg-[#070a16] px-5 pt-[max(12px,env(safe-area-inset-top))]">
+          <OnboardingSheet title="State of residence" onClose={() => setStateOpen(false)}>
             <div className="mb-3 flex items-center gap-2">
-              <button type="button" aria-label={t("Back")} onClick={() => setStateOpen(false)} className="grid h-11 w-11 place-items-center">
-                <ChevronLeft size={26} />
-              </button>
               <SearchField value={stateQuery} onChange={setStateQuery} placeholder={t("Search states")} />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto pb-6">
@@ -253,7 +227,7 @@ export function DemographicsScreen() {
                 </button>
               ))}
             </div>
-          </div>
+          </OnboardingSheet>
         ) : null
       }
     >
@@ -275,12 +249,12 @@ export function DemographicsScreen() {
             />
           </label>
           {calendarOpen ? (
-            <DobCalendar
+            <OnboardingSheet title="Date of birth" onClose={() => setCalendarOpen(false)}><DobCalendar
               onPick={(value) => {
                 update({ dob: value });
                 setCalendarOpen(false);
               }}
-            />
+            /></OnboardingSheet>
           ) : null}
         </div>
         <div>

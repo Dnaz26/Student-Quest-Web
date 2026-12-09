@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { armReminders } from "@/lib/reminders";
 import { ActivityDetailScreen, ActivitiesScreen, ActivityLinesScreen, FinaleScreen, ImprovementScreen } from "@/screens/ActivityScreens";
-import { ClassesScreen, DreamScreen, MajorScreen, RecommendationsScreen, ScoresScreen } from "@/screens/AcademicScreens";
+import { APCoursesScreen, ClassesScreen, DreamScreen, MajorScreen, RecommendationsScreen, ScoresScreen } from "@/screens/AcademicScreens";
 import { ForgotScreen, LoginScreen, SignupScreen, WelcomeScreen } from "@/screens/AuthScreens";
 import { framesForAccount, loadAccount, profileFromAccount } from "@/lib/account";
 import { getSupabase } from "@/lib/supabase";
@@ -63,6 +63,7 @@ function Flow() {
   else if (frame.step === "dream") screen = <DreamScreen />;
   else if (frame.step === "major") screen = <MajorScreen />;
   else if (frame.step === "classes") screen = <ClassesScreen />;
+  else if (frame.step === "ap-courses") screen = <APCoursesScreen />;
   else if (frame.step === "scores") screen = <ScoresScreen />;
   else if (frame.step === "recommendations") screen = <RecommendationsScreen />;
   else if (frame.step === "activities") screen = <ActivitiesScreen />;

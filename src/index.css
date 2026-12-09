@@ -2364,3 +2364,35 @@ h3,
     radial-gradient(ellipse 34% 35% at 93% 3%, rgba(99, 43, 214, .32), transparent 75%),
     linear-gradient(140deg, #06143e 0%, #09265f 47%, #071735 100%);
 }
+
+/* Clean onboarding: static mascot and unadorned form labels. */
+.sq-onboarding .sq-label{padding-left:0;background:none}
+.sq-onboarding .sq-label::before{content:none}
+body:has(.sq-onboarding) .bd-stars{display:none}
+
+/* Questions arrive as complete sentences, without artificial typing delays. */
+.onboarding-question { animation: onboarding-question-enter 180ms ease-out; }
+@keyframes onboarding-question-enter {
+  from { opacity: .65; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-question { animation: none; }
+}
+
+/* Compact onboarding choices and native, focus-trapped picker sheets. */
+.sq-onboarding .gender-portrait { width:100%; height:100%; object-fit:cover; border-radius:50%; }
+.sq-onboarding .gender-orb { overflow:hidden; }
+.onboarding-pills { display:flex; gap:10px; overflow-x:auto; padding:8px 2px 14px; scroll-snap-type:x proximity; }
+.onboarding-pill { display:flex; align-items:center; gap:10px; flex-shrink:0; padding:12px 18px; border:1px solid #647bb566; border-radius:999px; background:#14254c; color:white; font-weight:600; scroll-snap-align:start; }
+.onboarding-pill img { width:28px; height:28px; object-fit:contain; }
+.onboarding-pill-on { background:#244cc0; border-color:#93c5fd; box-shadow:0 0 0 2px #60a5fa33; }
+.onboarding-pill:focus-visible { outline:2px solid #bfdbfe; outline-offset:3px; }
+.onboarding-results { display:flex; flex-direction:column; gap:10px; max-height:270px; overflow-y:auto; padding:4px; }
+.onboarding-sheet { position:fixed; inset:0; margin:auto; width:min(480px,calc(100% - 32px)); max-height: min(640px,85dvh); padding:22px; border:1px solid #7891c855; border-radius:28px; background:#101b35; color:white; box-shadow:0 30px 90px #0009; }
+.onboarding-sheet::backdrop { background:#02081799; backdrop-filter:blur(8px); }
+.onboarding-sheet header { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+.onboarding-sheet h2 { font-size:20px; font-weight:700; }
+.onboarding-sheet header button { padding:8px; border-radius:50%; background:#ffffff10; }
+.onboarding-sheet-body { max-height: min(510px,65dvh); overflow-y:auto; }
+@media(max-width:600px) { .onboarding-sheet { margin:auto auto 12px; } }

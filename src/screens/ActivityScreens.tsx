@@ -1,5 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { replaceActivityNames } from "@/lib/onboardingEvidence";
+import { EvidenceScore } from "./EvidenceScreens";
+import { saveHomeProfile } from "@/lib/account";
+import { saveMetrics } from "@/lib/update";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  BookOpen,
+  Calculator,
   Briefcase,
   Calendar,
   ChartColumn,
@@ -16,12 +22,10 @@ import {
   Users,
 } from "lucide-react";
 import { ServiceIcon } from "@/components/icons";
-import { ActionButton, Chip, OptionRow, Range, Screen, SearchField, Toggle } from "@/components/ui";
+import { ActionButton, Chip, OptionRow, Range, Questy, Screen, SearchField, Toggle } from "@/components/ui";
 import { ACTIVITY_CATEGORIES, IMPACT_LEVELS, ROLES, categoryLabel, orderedCategories } from "@/onboarding/data";
 import { detailBubble, lineBubble } from "@/onboarding/i18n";
 import { useOnboarding } from "@/onboarding/store";
-import { Interview } from "@/components/Interview";
-import { activityQuestions, detailFromAnswers } from "@/onboarding/interviews";
 import { cn } from "@/lib/utils";
 import type { ActivityDetail } from "@/onboarding/types";
 
@@ -57,14 +61,15 @@ export function ActivitiesScreen() {
       bubble={t("Tap every activity category that\napplies below.")}
       footer={
         <ActionButton
-          enabled={ordered.length > 0}
-          onClick={() => push({ step: "activity-lines", category: ordered[0] })}
+          enabled={true}
+          onClick={() => ordered.length ? push({ step: "activity-lines", category: ordered[0] }) : push({step:"improvement"})}
         >
           {t("Continue")}
         </ActionButton>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="course-layout">
+        <EvidenceScore section="activities"/>
         <p className="text-[14px] font-semibold text-[#c5c8d6]">{t("Select all that apply.")}</p>
         <SearchField icon={false} value={query} onChange={setQuery} placeholder={t("Search an activity")} />
         {items.map((item) => (
@@ -86,16 +91,16 @@ export function ActivityLinesScreen({ category }: { category: string }) {
   const [draft, setDraft] = useState("");
   const lines = profile.activities[category] ?? [];
   const label = t(categoryLabel(category));
-  const ready = lines.length > 0 || draft.trim().length > 0;
+  const ready = (lines.length > 0 || draft.trim().length >= 3) && (!draft.trim() || draft.trim().length >= 3);
 
   function commit(nextLines: string[]) {
-    update({ activities: { ...profile.activities, [category]: nextLines } });
+    update(replaceActivityNames(profile, category, [...new Set(nextLines.map(n => n.trim()).filter(Boolean))]));
   }
 
   function continueNext() {
     const pending = draft.trim();
     const nextLines = pending ? [...lines, pending] : lines;
-    if (!nextLines.length) return;
+    if (!ready || !nextLines.length) return;
     commit(nextLines);
     setDraft("");
     push({ step: "activity-detail", category, index: 0 });
@@ -112,7 +117,10 @@ export function ActivityLinesScreen({ category }: { category: string }) {
         </ActionButton>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="course-layout">
+        <p className="course-eyebrow">{label}</p>
+        <h2 className="course-title">What are you involved in?</h2>
+        <p className="course-hint">Add each activity once. Next, you’ll describe your role and results.</p>
         {lines.map((line, index) => (
           <div key={`${line}-${index}`} className="field">
             <button
@@ -127,20 +135,14 @@ export function ActivityLinesScreen({ category }: { category: string }) {
           </div>
         ))}
         <div className="field">
-          <button
-            type="button"
-            aria-label={t("Remove activity")}
-            onClick={() => setDraft("")}
-            className="grid h-8 w-8 place-items-center rounded-full text-[#9aa0b4]"
-          >
-            <Minus size={18} />
-          </button>
+          <span className="text-white/70">{ICONS[category]}</span>
           <input
+            aria-label="Activity name"
             value={draft}
             placeholder={t("e.g. Stock Market Club")}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && draft.trim()) {
+              if (event.key === "Enter" && draft.trim().length >= 3) {
                 event.preventDefault();
                 commit([...lines, draft.trim()]);
                 setDraft("");
@@ -150,9 +152,9 @@ export function ActivityLinesScreen({ category }: { category: string }) {
           <button
             type="button"
             aria-label={t("Add activity")}
-            disabled={!draft.trim()}
+            disabled={draft.trim().length < 3}
             onClick={() => {
-              if (!draft.trim()) return;
+              if (draft.trim().length < 3) return;
               commit([...lines, draft.trim()]);
               setDraft("");
             }}
@@ -166,192 +168,66 @@ export function ActivityLinesScreen({ category }: { category: string }) {
   );
 }
 
-function DurationWheel({
-  unit,
-  value,
-  onChange,
-  t,
-}: {
-  unit: "months" | "years";
-  value: number;
-  onChange: (value: number) => void;
-  t: (text: string) => string;
-}) {
-  const max = unit === "months" ? 12 : 6;
-  const items = Array.from({ length: max }, (_, index) => index + 1);
-  return (
-    <div className="relative mx-2 mt-2 h-[168px]">
-      <div className="pointer-events-none absolute inset-x-2 top-1/2 h-11 -translate-y-1/2 rounded-full bg-[#232848]" />
-      <div className="wheel relative z-[1] h-full overflow-y-auto">
-        <div className="h-[62px]" />
-        {items.map((item) => {
-          const word = unit === "months" ? (item === 1 ? t("month") : t("months")) : item === 1 ? t("year") : t("years");
-          return (
-            <button
-              key={item}
-              type="button"
-              onClick={() => onChange(item)}
-              className={cn(
-                "flex h-11 w-full items-center justify-center text-[16px] font-extrabold",
-                item === value ? "text-white" : "text-[#6e7594]",
-              )}
-            >
-              {item} {word}
-            </button>
-          );
-        })}
-        <div className="h-[62px]" />
-      </div>
-    </div>
-  );
-}
-
-export function ActivityDetailScreen({ category, index }: { category: string; index: number }) {
-  const { t, profile, updateDetail, push, back, progress } = useOnboarding();
-  const names = profile.activities[category] ?? [];
-  const name = names[index];
-  const key = `${category}#${index}`;
-  const [done, setDone] = useState(false);
-
-  useEffect(() => {
-    if (!name) back();
-  }, [name, back]);
-
-  if (!name) return null;
-
-  function continueNext() {
-    const ordered = orderedCategories(profile.categories);
-    if (index < names.length - 1) {
-      push({ step: "activity-detail", category, index: index + 1 });
-      return;
-    }
-    const categoryIndex = ordered.indexOf(category);
-    if (categoryIndex >= 0 && categoryIndex < ordered.length - 1) {
-      push({ step: "activity-lines", category: ordered[categoryIndex + 1] });
-      return;
-    }
-    push({ step: "improvement" });
-  }
-
-  return (
-    <Screen
-      header="progress"
-      progress={progress ?? 0.98}
-      bubble={`${t("Tell me about")} ${name}.\n${t("Three quick questions.")}`}
-      footer={
-        <ActionButton enabled={done} onClick={continueNext}>
-          {t("Continue")}
-        </ActionButton>
-      }
-    >
-      <div className="mb-5 flex items-center gap-3">
-        <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-white/[0.07] text-[var(--accent-c)] shadow-[inset_0_1px_0_rgba(255,255,255,.15)]">
-          {ICONS[category] ?? <Star size={20} />}
-        </span>
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-3)]">{t(categoryLabel(category))}</p>
-          <p className="truncate text-[20px] font-semibold tracking-[-0.02em]" style={{ fontFamily: "var(--display)" }}>{name}</p>
-        </div>
-      </div>
-      <Interview
-        key={key}
-        questions={activityQuestions(category, name)}
-        onChange={() => setDone(false)}
-        onComplete={(answers) => {
-          updateDetail(key, detailFromAnswers(answers));
-          setDone(true);
-        }}
-      />
-    </Screen>
-  );
-}
+export { ActivityDetailScreen } from "./EvidenceScreens";
 
 export function ImprovementScreen() {
-  const { t, profile, update, push, progress } = useOnboarding();
-  const rows = [
-    ["english", "English"],
-    ["math", "Math"],
-    ["science", "Science"],
-  ] as const;
+ const {push,profile,update} = useOnboarding();
+ const subjects = [
+  {key:"english" as const, label:"English", icon:<BookOpen size={24}/>},
+  {key:"math" as const, label:"Math", icon:<Calculator size={24}/>},
+  {key:"science" as const, label:"Science", icon:<FlaskConical size={24}/>},
+ ];
+ return <Screen header="progress" bubble="Where would you like to grow?" footer={<ActionButton onClick={() => {update({improvementSet:true}); push({step:"finale"});}}>Let’s launch</ActionButton>}>
+  <div className="course-layout">
+   <p className="course-eyebrow">GROWTH</p>
+   <h2 className="course-title">How confident do you feel?</h2>
+   <p className="course-hint">Move each slider to tell us where you’re starting in English, Math, and Science.</p>
+   {subjects.map(({key,label,icon}) => <div key={key} className="growth-subject">
+    <div className="growth-subject-heading"><span className="growth-subject-icon">{icon}</span><h3>{label}</h3><output>{profile.improvement[key]}<span> / 100</span></output></div>
+    <Range label={`${label} confidence`} min={0} max={100} value={profile.improvement[key]} onChange={value => update({improvement:{...profile.improvement,[key]:value},improvementSet:true})}/>
+    <div className="growth-subject-scale"><span>Building confidence</span><span>Very confident</span></div>
+   </div>)}
 
-  return (
-    <Screen
-      header="progress"
-      progress={progress ?? 1}
-      bubble={t("How much have you improved in\neach core class since freshman\nyear?")}
-      rocket="sm"
-      footer={<ActionButton onClick={() => push({ step: "finale" })}>{t("Continue")}</ActionButton>}
-    >
-      <div className="flex flex-col gap-5 pt-2">
-        {rows.map(([key, label]) => (
-          <div key={key}>
-            <div className="mb-1 flex items-center justify-between">
-              <span className="text-[16px] font-extrabold">{t(label)}</span>
-              <span className="text-[16px] font-extrabold">{profile.improvement[key]}%</span>
-            </div>
-            <Range
-              label={t(label)}
-              min={0}
-              max={100}
-              value={profile.improvement[key]}
-              onChange={(value) => update({ improvement: { ...profile.improvement, [key]: value } })}
-            />
-          </div>
-        ))}
-      </div>
-    </Screen>
-  );
+  </div>
+ </Screen>;
 }
 
 export function FinaleScreen() {
-  const { t, push } = useOnboarding();
-  const [count, setCount] = useState(5);
-  const [fill, setFill] = useState(34);
-  const [done, setDone] = useState(false);
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setFill(100));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (done) {
-        push({ step: "app" });
-        return;
-      }
-      if (count <= 1) setDone(true);
-      else setCount((current) => current - 1);
-    }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [count, done, push]);
-
-  return (
-    <div className="app-bg flex min-h-dvh flex-col items-center justify-center px-8">
-      <div className="relative">
-        <div className="absolute top-8 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-[#4c349c]/55 blur-3xl" />
-        <img src="/questy.png" alt="Questy" className="questy-bounce relative z-[1] w-[220px]" />
-      </div>
-      <div className="mt-10 h-2 w-[78%] overflow-hidden rounded-full bg-[#2a2f4a]">
-        <div
-          className="h-full rounded-full bg-gradient-to-r from-[#6a4cff] to-[#2745C7]"
-          style={{ width: `${fill}%`, transition: "width 5s linear" }}
-        />
-      </div>
-      <p className="mt-6 max-w-[280px] rounded-2xl bg-[#1b213b] px-4 py-3 text-center text-[15px] font-bold text-white">
-        {t("Dream schools notice the work you already did.")}
-      </p>
-      <p className="mt-6 text-[76px] leading-none font-black tracking-[-0.04em] text-white drop-shadow-[0_0_24px_rgba(255,255,255,0.25)]">
-        {done ? "✓" : count}
-      </p>
-      <div className="mt-5 flex items-center gap-3 text-[#7b6cff]">
-        {[0, 1, 2].map((star) => (
-          <svg key={star} viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
-            <path d="M12 0l2.2 8.2L22 12l-7.8 2.2L12 24l-2.2-9.8L2 12l7.8-2.2L12 0z" />
-          </svg>
-        ))}
-      </div>
-      {done ? <p className="mt-8 text-[15px] font-bold text-[#8e93a6]">{t("Opening your StudentQuest")}</p> : null}
-    </div>
-  );
+ const {profile,update,push} = useOnboarding();
+ const snapshot = useRef(profile);
+ const saving = useRef<Promise<unknown> | null>(null);
+ const [remaining,setRemaining] = useState(5);
+ const [saved,setSaved] = useState(false);
+ const [error,setError] = useState("");
+ const [attempt,setAttempt] = useState(0);
+ const [phase,setPhase] = useState<"countdown" | "rumble" | "launch">("countdown");
+ const launching = phase === "launch";
+ useEffect(() => {
+  let active = true;
+  const started = Date.now();
+  const timer = window.setInterval(() => setRemaining(Math.max(0,5-Math.floor((Date.now()-started)/1000))),100);
+  saving.current ??= Promise.all([saveHomeProfile({...snapshot.current,finished:true}),saveMetrics(snapshot.current)]);
+  saving.current.then(() => {if(active) setSaved(true);}).catch(() => {if(active) setError("Your profile couldn’t be saved yet. Your answers are safe—try again.");});
+  return () => {active=false;window.clearInterval(timer);};
+ },[attempt]);
+ useEffect(() => {
+  if (remaining !== 0 || !saved || error) return;
+  setPhase("rumble");
+  const timer = window.setTimeout(() => setPhase("launch"),650);
+  return () => window.clearTimeout(timer);
+ },[remaining,saved,error]);
+ useEffect(() => {
+  if (!launching) return;
+  const timer = window.setTimeout(() => {update({finished:true});push({step:"app"});},850);
+  return () => window.clearTimeout(timer);
+ },[launching,update,push]);
+ return <main className={`questy-launch phase-${phase}`} aria-label="Questy blastoff">
+  <div className="launch-stars" aria-hidden="true"/>
+  <div className="launch-orbit"><div className="launch-rocket"><Questy size={210} bounce={false}/><span className="launch-exhaust" aria-hidden="true"/></div></div>
+  <p className="course-eyebrow">STUDENTQUEST</p>
+  <h1>{error ? "Let’s try that again" : launching ? "Blast off!" : phase === "rumble" ? "Ready for takeoff" : "Your next chapter starts in"}</h1>
+  <div className="launch-count" key={remaining} aria-live="off">{remaining > 0 ? remaining : phase === "countdown" ? "…" : ""}</div>
+  <p role="status">{error || (launching ? "Here we go!" : phase === "rumble" ? "Engines on." : remaining === 0 ? "Finishing up…" : "Get ready to launch.")}</p>
+  {error && <ActionButton onClick={() => {saving.current=null;setError("");setSaved(false);setPhase("countdown");setRemaining(5);setAttempt(n=>n+1);}}>Try again</ActionButton>}
+ </main>;
 }

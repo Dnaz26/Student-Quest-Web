@@ -1,4 +1,6 @@
-import type { ActivityCard, Profile, SavedScores } from "@/onboarding/types";
+import { completeActivityDetail } from "./onboardingEvidence";
+import { recommenderScore } from "./recommendation";
+import type { ActivityCard, Letter, Profile, SavedScores } from "@/onboarding/types";
 
 export function gradeName(grade: string | null | undefined): string {
   const value = grade?.trim().toLowerCase() ?? "";
@@ -15,31 +17,9 @@ export function isSenior(grade: string | null | undefined): boolean {
   return gradeName(grade) === "Senior";
 }
 
-function gradePercent(raw: string): number | null {
-  const cleaned = raw.trim().replace("%", "");
-  const number = Number(cleaned);
-  if (Number.isFinite(number) && number >= 0 && number <= 100 && cleaned !== "") return number;
-  const letters: Record<string, number> = {
-    "A+": 98,
-    A: 95,
-    "A-": 92,
-    "B+": 88,
-    B: 85,
-    "B-": 82,
-    "C+": 78,
-    C: 75,
-    "C-": 72,
-    "D+": 68,
-    D: 65,
-    "D-": 62,
-    F: 50,
-  };
-  return letters[raw.trim().toUpperCase()] ?? null;
-}
-
 function rigor(name: string, standing: string): number {
   const text = `${name} ${standing}`.toLowerCase();
-  if (/ap|ib|aice|post-ap|multivariable|differential|linear algebra/.test(text)) {
+  if (/\bap\b|\bib\b|\baice\b|post-ap|multivariable|differential|linear algebra/.test(text)) {
     return /bc|physics c|\bhl\b|multivariable|differential|linear algebra/.test(text) ? 94 : 86;
   }
   if (/honors/.test(text)) return 64;
@@ -94,35 +74,38 @@ function partialCourseRigor(profile: Profile): number | null {
   return Math.min(100, Math.max(0, (weighted / total) * (0.22 + 0.78 * breadth)));
 }
 
-function academicsScore(profile: Profile): number | null {
+/** Missing evidence earns no points; never redistribute its allocated weight. */
+export function boundedScore(value: number | null | undefined): number {
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
+}
+
+function gpaPercent(raw: string, scale: number): number | null {
+  if (!raw?.trim() || !Number.isFinite(scale) || scale <= 0) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 && value <= scale ? value / scale * 100 : null;
+}
+
+export function courseRigorScore(profile: Profile): number | null {
   const classes = profile.classes.filter((item) => item.name.trim());
-  const parts: { value: number; weight: number }[] = [];
-  const grades = classes.map((item) => gradePercent(item.grade)).filter((value): value is number => value != null);
-  if (grades.length) {
-    const rigors = classes.map((item) => rigor(item.name, item.standing));
-    const gradeAverage = grades.reduce((sum, value) => sum + value, 0) / grades.length;
-    const rigorAverage = rigors.reduce((sum, value) => sum + value, 0) / rigors.length;
-    const breadth = 0.22 + 0.78 * Math.min(1, classes.length / 6);
-    parts.push({ value: breadth * gradeAverage, weight: 0.55 });
-    parts.push({ value: breadth * rigorAverage, weight: 0.3 });
-  } else {
-    const partial = partialCourseRigor(profile);
-    if (partial != null) parts.push({ value: partial, weight: 0.3 });
-  }
-  const rank = classRankPercent(profile.classRank);
-  if (rank != null) parts.push({ value: rank, weight: 0.15 });
-  if (!parts.length) return null;
-  const weight = parts.reduce((sum, part) => sum + part.weight, 0);
-  return parts.reduce((sum, part) => sum + part.weight * part.value, 0) / weight;
+  if (!classes.length) return partialCourseRigor(profile);
+  const values = classes.map((item) => typeof item.rigorRating === "number" && Number.isFinite(item.rigorRating) && item.rigorRating >= 0 && item.rigorRating <= 10
+    ? item.rigorRating * 10 : rigor(item.name, item.standing));
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function academicsScore(profile: Profile): number | null {
+  const parts = [gpaPercent(profile.gpaUnweighted, profile.gpaUnweightedScale ?? 4),
+    gpaPercent(profile.gpaWeighted, profile.gpaWeightedScale ?? 5), courseRigorScore(profile), classRankPercent(profile.classRank)];
+  return parts.every((value) => value == null) ? null : parts.reduce<number>((sum, value) => sum + boundedScore(value) * 0.25, 0);
 }
 
 function examAverage(profile: Profile): number | null {
+  const valid = (raw: string, max: number) => raw.trim() && Number.isInteger(Number(raw)) && Number(raw) >= 1 && Number(raw) <= max;
   const values = [
-    ...profile.apTests.map((exam) => Number(exam.score) / 5 * 100),
-    ...profile.ibTests.map((exam) => Number(exam.score) / 7 * 100),
-  ].filter((value) => Number.isFinite(value) && value >= 0);
-  if (!values.length) return null;
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
+    ...profile.apTests.filter((exam) => (!exam.status || exam.status === "completed") && valid(exam.score, 5)).map((exam) => Number(exam.score) / 5 * 100),
+    ...profile.ibTests.filter((exam) => valid(exam.score, 7)).map((exam) => Number(exam.score) / 7 * 100),
+  ];
+  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
 const ACT_TO_SAT: Record<number, number> = {
@@ -142,7 +125,7 @@ export function actToSat(composite: number): number {
 }
 
 function satPercent(score: number): number | null {
-  if (!Number.isFinite(score) || score < 400 || score > 1600) return null;
+  if (!Number.isInteger(score) || score < 400 || score > 1600) return null;
   return ((score - 400) / 1200) * 100;
 }
 
@@ -150,13 +133,11 @@ function testingScore(profile: Profile): number | null {
   const sat = Number(profile.sat);
   const act = Number(profile.act);
   const satPercentValue = satPercent(sat);
-  const actPercent = act >= 1 && act <= 36 ? satPercent(actToSat(act)) : null;
+  const actPercent = Number.isInteger(act) && act >= 1 && act <= 36 ? testingPercentFor("ACT", act) : null;
   const standardized = satPercentValue != null && actPercent != null ? Math.max(satPercentValue, actPercent) : (satPercentValue ?? actPercent);
   const exams = examAverage(profile);
   if (standardized == null && exams == null) return null;
-  if (standardized == null) return exams;
-  if (exams == null) return standardized;
-  return standardized * 0.85 + exams * 0.15;
+  return boundedScore(standardized) * 0.85 + boundedScore(exams) * 0.15;
 }
 
 function activityScore(card: ActivityCard): number {
@@ -219,8 +200,26 @@ function activityScore(card: ActivityCard): number {
   return Math.min(10, Math.max(0, score));
 }
 
+export function activityCardsFor(profile: Profile): ActivityCard[] {
+  const explicit = profile.activityCards.filter((card) => card.name.trim());
+  if (explicit.length) return explicit;
+  return Object.entries(profile.activities).filter(([category]) => profile.categories.includes(category)).flatMap(([category, names]) => names.flatMap((name, index) => {
+    const detail = profile.details[`${category}#${index}`];
+    return name.trim() && completeActivityDetail(detail) ? [{ name, role: detail.role ?? "", impact: detail.impact, duration: String(detail.duration), unit: detail.unit }] : [];
+  }));
+}
+
+export function lettersFor(profile: Profile): Letter[] {
+  const explicit = profile.letters.filter((letter) => letter.name.trim());
+  if (explicit.length) return explicit;
+  return profile.recs.filter((rec) => rec.trim()).map((rec) => {
+    const [name, relationship = "", did = ""] = rec.split(" — ");
+    return { name, how: did, impact: relationship, score: recommenderScore(did, relationship) };
+  });
+}
+
 export function activityScores(profile: Profile): { name: string; score: number }[] {
-  return profile.activityCards
+  return activityCardsFor(profile)
     .filter((card) => card.name.trim())
     .map((card) => ({ name: card.name.trim(), score: Math.round(activityScore(card) * 10) / 10 }));
 }
@@ -236,7 +235,7 @@ function activitiesPillar(profile: Profile): number | null {
 
 function essayScore(profile: Profile): number | null {
   const ratings = profile.essayRatings;
-  if (!ratings || ratings.length < 6 || ratings.every((value) => value === 0)) return null;
+  if (!ratings || ratings.length < 6 || ratings.some((value) => !Number.isFinite(value) || value < 0 || value > 5) || ratings.every((value) => value === 0)) return null;
   const weights = [2, 2, 1.5, 1.5, 1.5, 1.5];
   const scale = Math.max(...ratings) > 1 ? 5 : 1;
   const total = ratings.slice(0, 6).reduce((sum, value, index) => sum + (value / scale) * weights[index], 0);
@@ -244,9 +243,9 @@ function essayScore(profile: Profile): number | null {
 }
 
 function recommendationScore(profile: Profile): number | null {
-  const scores = profile.letters
+  const scores = lettersFor(profile)
     .filter((letter) => letter.name.trim())
-    .map((letter) => letter.score)
+    .map((letter) => boundedScore(letter.score) * 0.8 + boundedScore(letter.sourceScore) * 0.2)
     .filter((value) => Number.isFinite(value))
     .sort((left, right) => right - left)
     .slice(0, 3);
@@ -272,58 +271,57 @@ function academicImprovement(values: number[]): number | null {
 }
 
 function improvementScore(profile: Profile): number | null {
-  const series = profile.improvementSeries.academics.filter((value) => Number.isFinite(value));
-  const varied = series.length >= 2 && series.some((value) => value !== series[0]);
-  if (varied) return academicImprovement(series);
-  if (!profile.improvementSet) return null;
-  const fromSeries = academicImprovement(series);
-  if (fromSeries != null) return fromSeries;
-  const values = [profile.improvement.english, profile.improvement.math, profile.improvement.science];
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
+  // Use evidence history, never the derived OVR/academics chart (which feeds back into itself).
+  const evidence = profile.improvementEvidence;
+  const currentGpa = gpaPercent(profile.gpaUnweighted, profile.gpaUnweightedScale ?? 4);
+  const priorGpa = gpaPercent(profile.gpaPrevious, profile.gpaUnweightedScale ?? 4);
+  const gpa = evidence?.gpa?.length ? academicImprovement(evidence.gpa)
+    : priorGpa != null && currentGpa != null ? academicImprovement([priorGpa, currentGpa]) : null;
+  const parts = [
+    { value: gpa, weight: 0.35 },
+    { value: academicImprovement(evidence?.activities ?? []), weight: 0.25 },
+    { value: academicImprovement(evidence?.rigor ?? []), weight: 0.30 },
+    { value: academicImprovement(evidence?.classRank ?? []), weight: 0.10 },
+  ];
+  if (parts.every((part) => part.value == null)) return null;
+  return parts.reduce((sum, part) => sum + boundedScore(part.value) * part.weight, 0);
 }
 
-function overallFrom(profile: Profile, pillars: { key: keyof SavedScores; value: number | null; weight: number }[]): number {
-  const senior = isSenior(profile.grade);
-  const used = pillars.filter((pillar) => pillar.value != null && (pillar.key !== "essay" || senior));
-  const weight = used.reduce((sum, pillar) => sum + pillar.weight, 0);
-  if (!weight) return 0;
-  const total = used.reduce((sum, pillar) => sum + pillar.weight * (pillar.value ?? 0), 0);
-  const score = total / weight;
-  if (!Number.isFinite(score)) return 0;
-  return Math.min(100, Math.max(0, Math.floor(score)));
+export const SCORE_VERSION = 2;
+export const OVR_WEIGHTS = { academics: 0.42, activities: 0.25, testing: 0.12, essay: 0.08, recommendations: 0.03, improvement: 0.10 } as const;
+export const NO_TEST_OVR_WEIGHTS = { academics: 0.45, activities: 0.30, testing: 0, essay: 0.10, recommendations: 0.05, improvement: 0.10 } as const;
+type Pillars = Omit<SavedScores, "overall">;
+
+export function overallFromPillars(pillars: Pillars, testOptional = false): number {
+  const weights = testOptional ? NO_TEST_OVR_WEIGHTS : OVR_WEIGHTS;
+  const value = (Object.keys(weights) as (keyof Pillars)[]).reduce((sum, key) => sum + boundedScore(pillars[key]) * weights[key], 0);
+  return Math.floor(boundedScore(value) + 1e-9);
+}
+
+function rawPillars(profile: Profile): Pillars {
+  return {
+    academics: boundedScore(academicsScore(profile)),
+    testing: profile.testOptional ? 0 : boundedScore(testingScore(profile)),
+    activities: boundedScore(activitiesPillar(profile)),
+    essay: isSenior(profile.grade) ? boundedScore(essayScore(profile)) : 0,
+    recommendations: boundedScore(recommendationScore(profile)),
+    improvement: boundedScore(improvementScore(profile)),
+  };
 }
 
 export function recomputeScores(profile: Profile): SavedScores {
-  const previous = profile.savedScores;
-  const academics = academicsScore(profile);
-  const testing = testingScore(profile);
-  const activities = activitiesPillar(profile);
-  const essay = essayScore(profile);
-  const recommendations = recommendationScore(profile);
-  const improvement = improvementScore(profile);
-  const whole = (value: number | null, saved: number | undefined) => Math.round(value ?? saved ?? 0);
+  const raw = rawPillars(profile);
   return {
-    overall: overallFrom(profile, [
-      { key: "academics", value: academics, weight: 0.42 },
-      { key: "activities", value: activities, weight: 0.25 },
-      { key: "testing", value: testing, weight: 0.12 },
-      { key: "essay", value: essay, weight: 0.08 },
-      { key: "recommendations", value: recommendations, weight: 0.03 },
-      { key: "improvement", value: improvement, weight: 0.1 },
-    ]),
-    academics: whole(academics, previous?.academics),
-    testing: whole(testing, previous?.testing),
-    activities: whole(activities, previous?.activities),
-    essay: whole(essay, previous?.essay),
-    recommendations: whole(recommendations, previous?.recommendations),
-    improvement: whole(improvement, previous?.improvement),
+    overall: overallFromPillars(raw, profile.testOptional),
+    academics: Math.round(raw.academics), testing: Math.round(raw.testing), activities: Math.round(raw.activities),
+    essay: Math.round(raw.essay), recommendations: Math.round(raw.recommendations), improvement: Math.round(raw.improvement),
   };
 }
 
 export function testingPercentFor(test: "SAT" | "ACT", score: number): number {
   if (test === "SAT") return satPercent(score) ?? 0;
-  if (score < 1 || score > 36) return 0;
-  return satPercent(actToSat(score)) ?? 0;
+  if (!Number.isInteger(score) || score < 1 || score > 36) return 0;
+  return score === 36 ? 100 : satPercent(actToSat(score)) ?? 0;
 }
 
 const SPELLED: Record<string, number> = {
@@ -355,19 +353,57 @@ function impactDollars(impact: string): number {
   return Number(moneyText.replace(/[^0-9.]/g, "")) || 0;
 }
 
-export function overallReplacingTesting(profile: Profile, testing: number): number {
-  const base = displayedScores(profile);
-  return overallFrom(profile, [
-    { key: "academics", value: base.academics, weight: 0.42 },
-    { key: "activities", value: base.activities, weight: 0.25 },
-    { key: "testing", value: testing, weight: 0.12 },
-    { key: "essay", value: base.essay, weight: 0.08 },
-    { key: "recommendations", value: base.recommendations, weight: 0.03 },
-    { key: "improvement", value: base.improvement, weight: 0.1 },
-  ]);
+/** The argument is the SAT/ACT subscore, not the entire Testing pillar. */
+export function overallReplacingTesting(profile: Profile, standardized: number): number {
+  if (profile.testOptional) return recomputeScores(profile).overall;
+  const base = rawPillars(profile);
+  const testing = boundedScore(standardized) * 0.85 + boundedScore(examAverage(profile)) * 0.15;
+  return overallFromPillars({ ...base, testing }, false);
 }
 
 export function displayedScores(profile: Profile): SavedScores {
-  if (profile.savedScores) return { ...profile.savedScores, overall: Math.min(100, Math.max(0, Math.floor(profile.savedScores.overall))) };
-  return recomputeScores({ ...profile, savedScores: null });
+  // Cached snapshots are never authoritative: old totals included missing-section inflation.
+  return recomputeScores(profile);
+}
+
+/** Track changes in underlying evidence; unrelated saves must not create improvement. */
+export function withScoringEvidence(current: Profile, patch: Partial<Profile>): Profile {
+  const next = { ...current, ...patch };
+  // Onboarding edits must replace their canonical counterparts, including removals.
+  if ((patch.activities || patch.details || patch.categories) && !patch.activityCards) {
+    const managedNames = new Set(Object.values(current.activities).flat().concat(Object.values(next.activities).flat()));
+    const otherCards = current.activityCards.filter(card => card.name.trim() && !managedNames.has(card.name));
+    const selected = new Set(next.categories);
+    const onboardingCards = Object.entries(next.activities).filter(([category]) => selected.has(category)).flatMap(([category,names]) => names.flatMap((name,index) => {
+      const d = next.details[`${category}#${index}`];
+      return name.trim() && completeActivityDetail(d) ? [{name, role:d.role ?? "", impact:d.impact, duration:String(d.duration), unit:d.unit}] : [];
+    }));
+    next.activityCards = [...otherCards, ...onboardingCards];
+  }
+  if (patch.recs && !patch.letters) next.letters = lettersFor({...next, letters:[]});
+  const history = { gpa: [], activities: [], rigor: [], classRank: [], ...current.improvementEvidence };
+  const samples = (p: Profile) => ({ gpa: gpaPercent(p.gpaUnweighted, p.gpaUnweightedScale ?? 4),
+    activities: activitiesPillar(p), rigor: courseRigorScore(p), classRank: classRankPercent(p.classRank) });
+  const before = samples(current), after = samples(next);
+  for (const key of Object.keys(history) as (keyof typeof history)[]) {
+    if (before[key] == null || after[key] == null || before[key] === after[key]) continue;
+    const values = history[key].length ? history[key] : [before[key]!];
+    history[key] = [...values, after[key]!].slice(-32);
+  }
+  return { ...next, improvementEvidence: patch.improvementEvidence ?? history };
+}
+
+/** Whitelist only algorithm inputs; never persist passwords or arbitrary profile fields here. */
+export function scoringInputs(profile: Profile) {
+  return {
+    grade: profile.grade, testOptional: profile.testOptional ?? false,
+    gpaUnweighted: profile.gpaUnweighted, gpaWeighted: profile.gpaWeighted,
+    gpaUnweightedScale: profile.gpaUnweightedScale ?? 4, gpaWeightedScale: profile.gpaWeightedScale ?? 5,
+    gpaPrevious: profile.gpaPrevious, classRank: profile.classRank,
+    classes: profile.classes, apCourseCount: profile.apCourseCount, honorsCourseCount: profile.honorsCourseCount,
+    ibCourseCount: profile.ibCourseCount, dualCourseCount: profile.dualCourseCount, standardCourseCount: profile.standardCourseCount,
+    sat: profile.sat, act: profile.act, apTests: profile.apTests, ibTests: profile.ibTests,
+    activityCards: activityCardsFor(profile), essayRatings: profile.essayRatings, letters: lettersFor(profile),
+    improvementEvidence: profile.improvementEvidence,
+  };
 }

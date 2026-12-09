@@ -3,7 +3,7 @@ import { Check, Clock3, GraduationCap, Mail, PenLine, Plus, Trophy, X, Clipboard
 import { openPaywall, useIsPremium } from "@/components/Paywall";
 import { saveHomeProfile } from "@/lib/account";
 import { tierFor } from "@/lib/rank";
-import { isSenior, recomputeScores } from "@/lib/scoring";
+import { isSenior, recomputeScores, withScoringEvidence } from "@/lib/scoring";
 import { metricsOf, recommenderScore, saveMetrics, testRows, visibleActivities, visibleClasses, visibleRecommenders } from "@/lib/update";
 import { useOnboarding } from "@/onboarding/store";
 import type { MetricActivity, MetricClass, MetricEssay, MetricRecommender, Profile } from "@/onboarding/types";
@@ -23,7 +23,7 @@ function status(profile: Profile, section: Section): "complete" | "progress" | "
     const courses = visibleClasses(profile);
     return gpa && courses.some((course) => !!course.grade.trim()) ? "complete" : gpa || courses.length ? "progress" : "empty";
   }
-  if (section === "Testing") return testRows(profile).length ? "complete" : "empty";
+  if (section === "Testing") return profile.testOptional || (testRows(profile).length && (profile.apTests.length || profile.ibTests.length)) ? "complete" : testRows(profile).length || profile.apTests.length || profile.ibTests.length ? "progress" : "empty";
   if (section === "Activities") return visibleActivities(profile).length ? "complete" : "empty";
   if (section === "Essays") {
     if (!isSenior(profile.grade)) return "empty";
@@ -45,7 +45,7 @@ function items(profile: Profile, section: Section) {
 function makeDraft(profile: Profile, section: Section, id: string): Draft {
   const metrics = metricsOf(profile);
   if (section === "Academics") {
-    if (id === "gpa") return { gpa: profile.gpaWeighted || profile.gpaUnweighted, scale: profile.gpaWeighted ? "5.0" : "4.0", type: profile.gpaWeighted ? "weighted" : "unweighted" };
+    if (id === "gpa") return { gpa: profile.gpaWeighted || profile.gpaUnweighted, scale: String(profile.gpaWeighted ? profile.gpaWeightedScale ?? 5 : profile.gpaUnweightedScale ?? 4), type: profile.gpaWeighted ? "weighted" : "unweighted" };
     const course = visibleClasses(profile).find((row) => row.id === id);
     return { name: course?.name || "", grade: course?.grade || "", rigor: course?.rigor || "Regular", teacher: course?.teacher || "" };
   }
@@ -75,7 +75,7 @@ function validate(section: Section, id: string, draft: Draft): string {
 
 function patchFor(profile: Profile, section: Section, id: string, draft: Draft): Partial<Profile> {
   const metrics = metricsOf(profile);
-  if (section === "Academics" && id === "gpa") return draft.type === "weighted" ? { gpaWeighted: draft.gpa, gpaUnweighted: "" } : { gpaUnweighted: draft.gpa, gpaWeighted: "" };
+  if (section === "Academics" && id === "gpa") return draft.type === "weighted" ? { gpaWeighted: draft.gpa, gpaWeightedScale: Number(draft.scale) } : { gpaUnweighted: draft.gpa, gpaUnweightedScale: Number(draft.scale) };
   if (section === "Academics") {
     const old = visibleClasses(profile);
     const base = old.find((course) => course.id === id);
@@ -152,7 +152,7 @@ export function MetricsNotebook() {
     setSaving(true); setError("");
     const savedId = selected === NEW[section] ? ID() : selected;
     const patch = patchFor(profile, section, savedId, draft);
-    const next = { ...profile, ...patch };
+    const next = withScoringEvidence(profile, patch);
     const savedScores = recomputeScores(next);
     const add = (values: number[], value: number) => [...values, value].slice(-8);
     const series = next.improvementSeries;
@@ -167,7 +167,7 @@ export function MetricsNotebook() {
     const stored = { ...next, savedScores, improvementSeries, rankTier: tierFor(savedScores.overall).name };
     try {
       if (profile.signedIn) { await saveHomeProfile(stored); await saveMetrics(stored); }
-      update({ ...patch, savedScores, improvementSeries, rankTier: stored.rankTier });
+      update({ ...patch, improvementEvidence: next.improvementEvidence, savedScores, improvementSeries, rankTier: stored.rankTier });
       setSelected(savedId); setNotice("Saved successfully"); setHighlight(savedId); setBaseline(JSON.stringify(draft));
       window.setTimeout(() => setHighlight(""), 2500);
     } catch { setError("Could not save. Your edits are still here. Please try again."); }
@@ -187,7 +187,7 @@ export function MetricsNotebook() {
       </section> : <section className="sq-notebook-editor">
         {section === "Academics" && <div className="sq-metrics-entry-types"><button type="button" disabled={saving} aria-pressed={selected === "gpa"} onClick={() => select(section, "gpa")}>GPA</button><button type="button" disabled={saving} aria-pressed={selected !== "gpa"} onClick={() => select(section, "course")}>Course</button></div>}
         <h3 className="sq-metrics-form-title">{section === "Academics" && selected === "gpa" ? "Your GPA" : label(section, selected)}</h3><p className="sq-metrics-form-help">{section === "Academics" && selected === "gpa" ? "Use the GPA shown on your transcript." : "Add your information below. You can return to edit it anytime."}</p><fieldset disabled={saving} className="sq-notebook-fields">
-        {section === "Academics" && selected === "gpa" ? <><Field title="GPA" value={draft.gpa} onChange={(v)=>change("gpa",v)} type="number" placeholder="3.80"/><Field title="Grading scale" value={draft.scale} onChange={(v)=>change("scale",v)} choices={["4.0","5.0"]}/><div className="sq-notebook-control sq-notebook-wide"><span>GPA type</span><div className="sq-notebook-radio">{["unweighted","weighted"].map((v)=><label key={v}><input type="radio" name="gpa-type" checked={draft.type===v} onChange={()=>change("type",v)}/>{v[0].toUpperCase()+v.slice(1)}</label>)}</div></div></> : null}
+        {section === "Academics" && selected === "gpa" ? <><Field title="GPA" value={draft.gpa} onChange={(v)=>change("gpa",v)} type="number" placeholder="3.80"/><Field title="Grading scale" value={draft.scale} onChange={(v)=>change("scale",v)} choices={["4","5","6","100"]}/><div className="sq-notebook-control sq-notebook-wide"><span>GPA type</span><div className="sq-notebook-radio">{["unweighted","weighted"].map((v)=><label key={v}><input type="radio" name="gpa-type" checked={draft.type===v} onChange={()=>{setDraft((current)=>({...current,type:v,gpa:v === "weighted" ? profile.gpaWeighted : profile.gpaUnweighted,scale:String(v === "weighted" ? profile.gpaWeightedScale ?? 5 : profile.gpaUnweightedScale ?? 4)}));setError("");}}/>{v[0].toUpperCase()+v.slice(1)}</label>)}</div></div></> : null}
         {section === "Academics" && selected !== "gpa" ? <><Field title="Course name" value={draft.name} onChange={(v)=>change("name",v)}/><Field title="Grade" value={draft.grade} onChange={(v)=>change("grade",v)} choices={["","A+","A","A-","B+","B","B-","C+","C","D","F"]}/><Field title="Rigor" value={draft.rigor} onChange={(v)=>change("rigor",v)} choices={["Regular","Honors","AP"]}/><Field title="Teacher" value={draft.teacher} onChange={(v)=>change("teacher",v)}/></> : null}
         {section === "Testing" ? <><Field title="Test" value={draft.test} onChange={(v)=>change("test",v)} choices={["SAT","ACT"]}/><Field title="Total / Composite score" value={draft.score} onChange={(v)=>change("score",v)} type="number" placeholder={draft.test === "ACT" ? "34" : "1530"}/></> : null}
         {section === "Activities" ? <><Field title="Activity name" value={draft.title} onChange={(v)=>change("title",v)}/><Field title="Role" value={draft.role} onChange={(v)=>change("role",v)}/><Field title="Grades / Years" value={draft.year} onChange={(v)=>change("year",v)}/><Field title="Hours per week" value={draft.hours} onChange={(v)=>change("hours",v)}/><Field title="What you did" value={draft.what} onChange={(v)=>change("what",v)}/><Field title="Impact" value={draft.impact} onChange={(v)=>change("impact",v)}/></> : null}

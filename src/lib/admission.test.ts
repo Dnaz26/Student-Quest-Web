@@ -13,15 +13,9 @@ import { factsFromStatement } from "@/lib/questyFacts";
 import { actToSat, activityScores, classRankPercent, testingPercentFor } from "@/lib/scoring";
 
 const rows: [number, string, number, number][] = [
-  [85, "University of Miami", 18.9, 29],
-  [85, "FIU", 54.7, 75],
-  [85, "Barry University", 77.2, 83],
-  [70, "FAU", 67, 60],
-  [70, "University of Miami", 18.9, 5],
-  [70, "Duke", 6, 2],
-  [70, "Binghamton", 44, 39],
-  [50, "University of Miami", 18.9, 1],
-  [50, "FIU", 54.7, 18],
+  [75, "Baseline selective", 3.65, 3.7],
+  [75, "Baseline moderate", 20, 20],
+  [75, "Baseline broad", 80, 80],
 ];
 
 function college(name: string, rate: number | null, city = "Miami", state = "FL"): CatalogCollege {
@@ -67,12 +61,12 @@ describe("admission chance", () => {
     expect(admissionChance(null, 85)).toBeNull();
   });
 
-  it("stays inside 1…100 whenever a rate exists", () => {
-    for (const rate of [0, 6, 18.9, 44, 54.7, 67, 77.2, 99]) {
+  it("stays inside 0…100 whenever a rate exists", () => {
+    for (const rate of [0.1, 6, 18.9, 44, 54.7, 67, 77.2, 99]) {
       for (let score = 0; score <= 100; score += 5) {
         const chance = admissionChance(rate, score);
         expect(chance).not.toBeNull();
-        expect(chance!).toBeGreaterThanOrEqual(1);
+        expect(chance!).toBeGreaterThanOrEqual(0);
         expect(chance!).toBeLessThanOrEqual(100);
       }
     }
@@ -101,7 +95,7 @@ describe("admission chance", () => {
   });
 
   it("uses the uncalibrated label", () => {
-    expect(ADMISSION_LABEL).toBe("Model estimate, not a guaranteed result");
+    expect(ADMISSION_LABEL).toContain("not a validated admission probability");
   });
 });
 
@@ -120,39 +114,24 @@ describe("discover lists", () => {
     college("Unlisted Rate", null, "Miami", "FL"),
   ];
 
-  it("sorts Safety, Target, and Reach from the lowest acceptance rate and leaves out colleges with no rate", () => {
+  it("sorts Safety, Target, and Reach by match score and leaves out colleges with no rate", () => {
     const decks = rankedDecks(catalog, blankFilters(), 85, "FL");
     const rates = (names: string[]) => names.map((name) => catalog.find((item) => item.name === name)!.acceptancePercent);
     for (const list of [decks.safety, decks.target, decks.reach] as const) {
       const ordered = rates(list.map((item) => item.name)).filter((rate): rate is number => rate != null);
-      const sorted = [...ordered].sort((left, right) => left - right);
+      const sorted = [...ordered].sort((left, right) => right - left);
       expect(ordered).toEqual(sorted);
       expect(list.some((item) => item.name === "Unlisted Rate")).toBe(false);
     }
     expect(decks.reach.map((item) => item.name)).toEqual(["Duke"]);
-    expect(decks.target.map((item) => item.name)).toEqual(["Binghamton"]);
-    expect(decks.safety.map((item) => item.name)).toEqual(["FAU", "Barry University", "Open College"]);
+    expect(decks.target.map((item) => item.name)).toEqual(["FAU", "Binghamton"]);
+    expect(decks.safety.map((item) => item.name)).toEqual(["Open College", "Barry University"]);
     expect(decks.forYou.at(-1)?.name).toBe("Unlisted Rate");
   });
 
-  it("keeps an answered preference with no college data in the fit denominator", () => {
-    const filters = { ...blankFilters(), major: "Business Administration", location: "in" as const };
-    const scored = scoreCollege({ ...college("Local", 50), programs: [] }, filters, "forYou", 70, "FL");
-    expect(scored?.fit).toBe(33);
-    const titled = scoreCollege(
-      { ...college("Local", 50), programs: ["Business Administration, Management and Operations"] },
-      filters,
-      "forYou",
-      70,
-      "FL",
-    );
-    expect(titled?.matched).toContain("major");
-  });
-
-  it("uses a neutral fit only when nothing measurable is known", () => {
-    const filters = { ...blankFilters(), major: "Violin" };
-    const scored = scoreCollege(college("Quiet", 40), filters, "forYou", 70, "FL");
-    expect(scored?.fit).toBe(50);
+  it("excludes an unverified major rather than awarding a partial match", () => {
+    const filters = { ...blankFilters(), major: "Business Administration" };
+    expect(scoreCollege(college("Local", 50), filters, "forYou", 70, "FL")).toBeNull();
   });
 
   it("matches a specific place inside the location string", () => {
@@ -333,7 +312,7 @@ describe("questy features", () => {
 
   it("picks the school where the student's chance is higher", () => {
     const text = compareSummary(
-      { ...initialProfile, savedScores: { overall: 85, academics: 85, testing: 85, activities: 85, essay: 0, recommendations: 0, improvement: 0 } },
+      { ...initialProfile, gpaUnweighted: "4", gpaWeighted: "5", classRank: "1 of 100", classes: [{ name: "Math", grade: "A", standing: "AP", rigorRating: 10 }], sat: "1600", activityCards: [{ name: "Project", role: "Founder", impact: "taught 100%", duration: "4", unit: "years" as const }], grade: "Senior", essayRatings: [5,5,5,5,5,5] },
       college("University of Michigan-Ann Arbor", 18, "Ann Arbor", "MI"),
       college("Harvard University", 3, "Cambridge", "MA"),
       "michigan",

@@ -20,6 +20,7 @@ export type ClassSlot = {
   name: string;
   grade: string;
   standing: string;
+  rigorRating?: number; // Reviewed score, 0–10.
 };
 
 export type GradeEntry = { title: string; score: string; at: string };
@@ -83,9 +84,15 @@ export type Letter = {
   how: string;
   impact: string;
   score: number;
+  sourceScore?: number; // Reviewed recommender source score, 0–100.
 };
 
 export type DiscoverFilters = {
+  campusFormat?: "any" | "online" | "in-person";
+  religiousAffiliation?: string;
+  studentBody?: "any" | "women" | "men" | "coed";
+  homeCoordinates?: { latitude: number; longitude: number };
+  nearbyPlaces?: number; // Desired score, 0–10.
   location: "in" | "out" | "any";
   region: "any" | "Northeast" | "Southeast" | "Midwest" | "Southwest" | "West Coast" | "International";
   major: string;
@@ -139,6 +146,7 @@ export type SavedScores = {
 export type ExamScore = {
   name: string;
   score: string;
+  status?: "taking" | "completed" | "pending";
 };
 
 export type ImprovementSeries = {
@@ -215,6 +223,10 @@ export type Profile = {
   scheduleName: string | null;
   sat: string;
   act: string;
+  testOptional?: boolean;
+  gpaUnweightedScale?: number;
+  gpaWeightedScale?: number;
+  improvementEvidence?: { gpa: number[]; activities: number[]; rigor: number[]; classRank: number[] };
   gpaUnweighted: string;
   gpaWeighted: string;
   gpaPrevious: string;
@@ -258,7 +270,8 @@ export type Frame =
         | "dream"
         | "major"
         | "classes"
-        | "scores"
+        | "ap-courses"
+  | "scores"
         | "recommendations"
         | "activities"
         | "improvement"
@@ -395,6 +408,8 @@ export function progressFor(frame: Frame) {
       return 0.76;
     case "classes":
       return 0.82;
+    case "ap-courses":
+      return 0.85;
     case "scores":
       return 0.87;
     case "recommendations":

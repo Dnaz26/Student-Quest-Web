@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 type DreamView = { name: "list" } | { name: "search" } | { name: "board" } | { name: "profile"; studentId: string; from: "list" | "board" };
 
 const NOTES = [
-  ["See your chance.", "Questy uses this school to show the chance you get in."],
+  ["Explore your fit.", "Questy shows a provisional estimate to help you build your school list."],
   ["Set your test target.", "The SAT or ACT goal comes from the school you pick."],
   ["Know what to improve.", "The plan, essays, and aid get aimed at this school."],
 ];
@@ -490,7 +490,7 @@ function EarlyDecision({
                 );
               })}
             </div>
-            {picked ? <p className="mt-3 text-[14px] font-semibold text-[#c9d0ea]">Early Decision is binding — if accepted, you commit to attending. Your admission chances may be slightly higher.</p> : null}
+            {picked ? <p className="mt-3 text-[14px] font-semibold text-[#c9d0ea]">Early Decision is binding — if accepted, you commit to attending. Admission is not guaranteed.</p> : null}
           </motion.div>
         ) : null}
       </AnimatePresence>
@@ -763,7 +763,7 @@ function CompareCard({
   const you = studentMetrics(profile, chance);
   const rows: [string, string, string][] = [
     ["Student Overall", you.overall, String(them.overall)],
-    ["Admission Chance", you.chance, `${applicant.matchPercent}%`],
+    ["Model estimate", you.chance, `${applicant.matchPercent}%`],
     ["GPA (Weighted)", you.gpa, them.weightedGpa],
     ["SAT / ACT", you.satAct, them.satAct],
     ["AP Classes Taken", you.ap, String(them.apCount)],

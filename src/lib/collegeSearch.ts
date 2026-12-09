@@ -23,6 +23,21 @@ export type CatalogCollege = {
   schoolType: string | null;
   programs?: string[];
   netCost?: number | null;
+  totalCostInState?: number | null;
+  totalCostOutOfState?: number | null;
+  financialAid?: boolean | null;
+  meritAid?: boolean | null;
+  needAid?: boolean | null;
+  highAid?: boolean | null;
+  campusFormats?: string[];
+  religiousAffiliation?: string | null;
+  studentBody?: "women" | "men" | "coed" | null;
+  campusLife?: string[];
+  nearbyPlacesScore?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  studyAbroad?: boolean | null;
+
 };
 
 const STUDENTQUEST_URL = "https://zxqvhyqvcwwgavxabrog.supabase.co";
@@ -49,6 +64,7 @@ function text(value: unknown): string {
 }
 
 function finite(value: unknown): number | null {
+  if (value == null || (typeof value === "string" && !value.trim())) return null;
   const number = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
   return Number.isFinite(number) ? number : null;
 }
@@ -231,14 +247,14 @@ export async function lookupCatalogCollege(name: string, signal?: AbortSignal): 
   return catalogCollege(row, name);
 }
 
-const DISCOVER_SELECT =
+export const DISCOVER_SELECT =
   "id,name,domain,logo_url,school_url,city,state,acceptance_rate,scorecard_admission_rate,sat_average,average_sat,act_average,average_act,average_gpa,tuition_in_state,tuition_out_of_state,estimated_total_cost,student_size,undergraduate_population,campus_setting,public_private";
 
 let discoverCatalogCache: CatalogCollege[] | null = null;
 
 export async function loadDiscoverCatalog(signal?: AbortSignal): Promise<CatalogCollege[]> {
   if (discoverCatalogCache) return discoverCatalogCache;
-  const pageSize = 1000;
+  const pageSize = 250;
   const catalog: CatalogCollege[] = [];
   for (let offset = 0; ; offset += pageSize) {
     const page = await fetchCollegePage(offset, pageSize, signal);
@@ -250,21 +266,12 @@ export async function loadDiscoverCatalog(signal?: AbortSignal): Promise<Catalog
 }
 
 async function fetchCollegePage(offset: number, limit: number, signal?: AbortSignal): Promise<CatalogCollege[]> {
-  const key = studentQuestKey();
-  const url = new URL(`${STUDENTQUEST_URL}/rest/v1/colleges`);
-  url.searchParams.set("select", DISCOVER_SELECT);
-  url.searchParams.set("order", "id.asc");
-  url.searchParams.set("limit", String(limit));
-  url.searchParams.set("offset", String(offset));
-  const response = await fetchCatalog(url, signal, {
-    apikey: key,
-    Authorization: `Bearer ${key}`,
-    Accept: "application/json",
-  });
+  const response = await fetch(`/api/colleges?offset=${offset}&limit=${limit}`, { signal });
   if (!response.ok) throw new Error(`catalog ${response.status}`);
-  const rows = (await response.json()) as Record<string, unknown>[];
+  const rows = await response.json() as CatalogCollege[];
   if (!Array.isArray(rows)) throw new Error("catalog response");
-  return rows.map((row) => catalogCollege(row, text(row.name))).filter((college) => college.name);
+  return rows;
+
 }
 
 export async function listChanceColleges(signal?: AbortSignal): Promise<CatalogCollege[]> {
@@ -287,10 +294,17 @@ export async function listChanceColleges(signal?: AbortSignal): Promise<CatalogC
   return rows.map((row) => catalogCollege(row, text(row.name))).filter((college) => college.name);
 }
 
-function catalogCollege(row: Record<string, unknown>, fallbackName: string): CatalogCollege {
+export function catalogCollege(row: Record<string, unknown>, fallbackName: string): CatalogCollege {
   const sat = finite(row.sat_average) ?? finite(row.average_sat);
   const act = finite(row.act_average) ?? finite(row.average_act);
   const gpa = finite(row.average_gpa);
+  const raw = row.raw_scorecard_data && typeof row.raw_scorecard_data === "object" ? row.raw_scorecard_data as Record<string, unknown> : {};
+  const attendance = finite(row.estimated_total_cost);
+  const inTuition = finite(row.tuition_in_state);
+  const outTuition = finite(row.tuition_out_of_state);
+  const isPublic = /public/i.test(text(row.public_private));
+  const outCost = attendance == null ? null : !isPublic ? attendance : inTuition != null && outTuition != null ? attendance + outTuition - inTuition : null;
+  const campusFormat = text(row.campus_format).toLowerCase().replace(/_/g, "-");
   const tuition = finite(row.tuition_out_of_state) ?? finite(row.tuition_in_state);
   const enrollment = finite(row.student_size) ?? finite(row.undergraduate_population);
   return {
@@ -310,13 +324,28 @@ function catalogCollege(row: Record<string, unknown>, fallbackName: string): Cat
     schoolType: text(row.public_private) || null,
     programs: programList(row),
     netCost: finite(row.net_price) ?? finite(row.average_net_price),
+    totalCostInState: finite(row.total_cost_in_state) ?? finite(row.estimated_total_cost),
+    totalCostOutOfState: finite(row.total_cost_out_of_state) ?? outCost,
+    financialAid: typeof row.financial_aid_available === "boolean" ? row.financial_aid_available : null,
+    meritAid: typeof row.merit_aid === "boolean" ? row.merit_aid : null,
+    needAid: typeof row.need_aid === "boolean" ? row.need_aid : null,
+    highAid: typeof row.high_aid === "boolean" ? row.high_aid : null,
+    campusFormats: Array.isArray(row.campus_formats) ? row.campus_formats.filter((v): v is string => typeof v === "string") : campusFormat === "in-person" || campusFormat === "online" ? [campusFormat] : campusFormat === "hybrid" ? ["in-person", "online"] : undefined,
+    religiousAffiliation: text(row.religious_affiliation_name) || text(row.religious_affiliation) || null,
+    studentBody: ["women", "men", "coed"].includes(text(row.student_body)) ? row.student_body as "women" | "men" | "coed" : row.women_only === true || row.women_only === 1 ? "women" : row.men_only === true || row.men_only === 1 ? "men" : (row.women_only === false || row.women_only === 0) && (row.men_only === false || row.men_only === 0) ? "coed" : null,
+    campusLife: Array.isArray(row.campus_life) ? row.campus_life.filter((v): v is string => typeof v === "string") : undefined,
+    nearbyPlacesScore: finite(row.nearby_places_score),
+    latitude: finite(row.latitude) ?? finite(raw["location.lat"]),
+    longitude: finite(row.longitude) ?? finite(raw["location.lon"]),
+    studyAbroad: typeof row.study_abroad_available === "boolean" ? row.study_abroad_available : null,
   };
 }
 
 function programList(row: Record<string, unknown>): string[] {
-  const raw = row.programs ?? row.program_names ?? row.cip_programs;
+  const scorecard = row.raw_scorecard_data as Record<string, unknown> | undefined;
+  const raw = row.programs ?? row.program_names ?? row.cip_programs ?? scorecard?.["latest.programs.cip_4_digit"];
   if (!Array.isArray(raw)) return [];
-  return raw.map((item) => (typeof item === "string" ? item.trim() : "")).filter(Boolean);
+  return [...new Set(raw.map((item) => typeof item === "string" ? item.trim() : item && typeof item === "object" && typeof item.title === "string" ? item.title.trim() : "").filter(Boolean))];
 }
 
 async function fetchCatalog(url: URL, signal: AbortSignal | undefined, headers: Record<string, string>): Promise<Response> {
