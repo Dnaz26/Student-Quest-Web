@@ -44,11 +44,12 @@ describe("college logos", () => {
 });
 
 describe("college search", () => {
-  it("finds a school by its common alias even when filters are active", () => {
+  it("finds aliases and excludes schools outside active hard filters", () => {
     const filters = { ...blankFilters(), acceptance: "over80" as const };
     const miami = college("University of Miami", 19);
     expect(collegeSearchAlias("umiami")).toBe("University of Miami");
-    expect(searchDiscoverColleges([miami], "umiami", filters, 50, "FL").map((hit) => hit.college.name)).toEqual(["University of Miami"]);
+    expect(searchDiscoverColleges([miami], "umiami", blankFilters(), 50, "FL").map((hit) => hit.college.name)).toEqual(["University of Miami"]);
+    expect(searchDiscoverColleges([miami], "umiami", filters, 50, "FL")).toEqual([]);
   });
 });
 

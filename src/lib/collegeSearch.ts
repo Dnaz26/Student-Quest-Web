@@ -8,6 +8,7 @@ export type CollegeSuggestion = {
 
 export type CatalogCollege = {
   id?: string;
+  degreeLevel?: number | null;
   name: string;
   domain: string | null;
   logoUrl?: string | null;
@@ -81,8 +82,8 @@ export function collegeLogo(domain: string): string {
 }
 
 const VERIFIED_SCHOOL_LOGOS: Record<string, string> = {
-  "princeton.edu": "https://commons.wikimedia.org/wiki/Special:FilePath/Princeton_seal.svg",
-  "harvard.edu": "https://commons.wikimedia.org/wiki/Special:FilePath/Harvard_University_coat_of_arms.svg",
+  "princeton.edu": "/welcome/princeton.svg",
+  "harvard.edu": "/welcome/harvard.svg",
   "miami.edu": "https://commons.wikimedia.org/wiki/Special:FilePath/University_of_Miami_logo.svg",
   "bethel.edu": "https://www.bethel.edu/marketing/images/logos/bethel-logo-horizontal-reverse-color.png",
   "uaccm.edu": "https://www.uaccm.edu/images/logo.png",
@@ -91,8 +92,9 @@ const VERIFIED_SCHOOL_LOGOS: Record<string, string> = {
 export function schoolLogoSources(domain: string | null, suppliedUrl?: string | null): string[] {
   if (!domain) return suppliedUrl ? [suppliedUrl] : [];
   return [
-    suppliedUrl,
     VERIFIED_SCHOOL_LOGOS[domain],
+    suppliedUrl,
+    googleFavicon(domain),
     collegeLogo(domain),
     `https://logoapi.sh/icon/${encodeURIComponent(domain)}?fallback=404`,
     `https://${domain}/apple-touch-icon.png`,
@@ -248,21 +250,48 @@ export async function lookupCatalogCollege(name: string, signal?: AbortSignal): 
 }
 
 export const DISCOVER_SELECT =
-  "id,name,domain,logo_url,school_url,city,state,acceptance_rate,scorecard_admission_rate,sat_average,average_sat,act_average,average_act,average_gpa,tuition_in_state,tuition_out_of_state,estimated_total_cost,student_size,undergraduate_population,campus_setting,public_private";
+  "id,name,predominant_degree,domain,logo_url,school_url,city,state,acceptance_rate,scorecard_admission_rate,sat_average,average_sat,act_average,average_act,average_gpa,tuition_in_state,tuition_out_of_state,estimated_total_cost,student_size,undergraduate_population,campus_setting,public_private";
 
+const CATALOG_STORAGE = "sq-college-catalog-v4";
 let discoverCatalogCache: CatalogCollege[] | null = null;
+let catalogRequest: Promise<CatalogCollege[]> | null = null;
 
-export async function loadDiscoverCatalog(signal?: AbortSignal): Promise<CatalogCollege[]> {
+export function uniqueColleges(rows: CatalogCollege[]): CatalogCollege[] {
+  const seen = new Set<string>();
+  return rows.filter(row => {
+    const key = `${row.name.trim().toLowerCase()}|${row.city.toLowerCase()}|${row.state.toLowerCase()}`;
+    if (!row.name || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export async function loadDiscoverCatalog(_signal?: AbortSignal): Promise<CatalogCollege[]> {
   if (discoverCatalogCache) return discoverCatalogCache;
-  const pageSize = 250;
-  const catalog: CatalogCollege[] = [];
-  for (let offset = 0; ; offset += pageSize) {
-    const page = await fetchCollegePage(offset, pageSize, signal);
-    catalog.push(...page);
-    if (page.length < pageSize) break;
-  }
-  discoverCatalogCache = catalog;
-  return catalog;
+  try {
+    const saved = JSON.parse(localStorage.getItem(CATALOG_STORAGE) ?? "null");
+    if (saved && Date.now() - saved.time < 86400000 && Array.isArray(saved.rows) && saved.rows.length) {
+      discoverCatalogCache = uniqueColleges(saved.rows);
+      return discoverCatalogCache;
+    }
+  } catch { /* Storage is optional. */ }
+  // Share requests across remounts; cancelling one view must not cancel other consumers.
+  if (!catalogRequest) catalogRequest = (async () => {
+    const pageSize = 250;
+    const catalog: CatalogCollege[] = [];
+    for (let offset = 0; ; offset += pageSize * 4) {
+      const pages = await Promise.all(Array.from({ length: 4 }, (_, index) =>
+        fetchCollegePage(offset + index * pageSize, pageSize, AbortSignal.timeout(25000))));
+      catalog.push(...pages.flat());
+      if (pages.some(page => page.length < pageSize)) break;
+    }
+    const rows = uniqueColleges(catalog);
+    if (!rows.length) throw new Error("Empty college catalog");
+    discoverCatalogCache = rows;
+    try { localStorage.setItem(CATALOG_STORAGE, JSON.stringify({ time: Date.now(), rows })); } catch { /* Quota/private mode. */ }
+    return rows;
+  })().finally(() => { catalogRequest = null; });
+  return catalogRequest;
 }
 
 async function fetchCollegePage(offset: number, limit: number, signal?: AbortSignal): Promise<CatalogCollege[]> {
@@ -309,6 +338,7 @@ export function catalogCollege(row: Record<string, unknown>, fallbackName: strin
   const enrollment = finite(row.student_size) ?? finite(row.undergraduate_population);
   return {
     id: row.id == null ? undefined : String(row.id),
+    degreeLevel: finite(row.predominant_degree) ?? finite(raw["school.degrees_awarded.predominant"]) ?? finite((raw.school as Record<string, unknown> | undefined)?.degrees_awarded && ((raw.school as Record<string, unknown>).degrees_awarded as Record<string, unknown>).predominant),
     name: text(row.name) || fallbackName,
     domain: collegeDomain(text(row.name) || fallbackName, text(row.school_url), text(row.domain)),
     logoUrl: text(row.logo_url) || null,

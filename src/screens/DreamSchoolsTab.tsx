@@ -591,7 +591,7 @@ function Picker({
           className="h-full w-full bg-transparent font-bold outline-none placeholder:text-[#8296b9]"
         />
       </label>
-      {full ? <p className="text-[15px] font-semibold text-white/75">You already have 3 dream schools. Remove one from your list to add another.</p> : null}
+      {full ? <p className="text-[15px] font-semibold text-white/75">You already have 10 dream schools. Remove one from your list to add another.</p> : null}
       {settled && rows.length === 0 && !full ? <p className="text-[14px] font-semibold text-white/70">No college matches that search.</p> : null}
       {rows.map((school) => (
         <button

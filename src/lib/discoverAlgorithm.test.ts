@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { blankFilters, passesHard, rankedDecks, scoreCollege } from "./discover";
-import { catalogCollege, type CatalogCollege } from "./collegeSearch";
+import { blankFilters, passesHard, rankedDecks, scoreCollege, searchColleges } from "./discover";
+import { catalogCollege, uniqueColleges, type CatalogCollege } from "./collegeSearch";
 const school: CatalogCollege = { name: "Example", domain: null, city: "Miami", state: "FL", acceptancePercent: 20, averageSat: null, averageAct: null, averageGpa: null, tuition: 10000, totalCostInState: 20000, totalCostOutOfState: 40000, enrollment: 20000, schoolType: "public", setting: "urban", programs: ["Finance"], financialAid: true, campusFormats: ["in-person"], campusLife: ["Big Sports School"], nearbyPlacesScore: 8 };
 describe("Discover product contract", () => {
   it("uses 70% admission and 30% preferences", () => {
@@ -40,4 +40,16 @@ describe("Discover product contract", () => {
   it("keeps zero values and absent data distinct in catalog normalization", () => {
     expect(catalogCollege({ name: "Test", net_price: "", scorecard_admission_rate: "", estimated_total_cost: 0 },"Test")).toMatchObject({ netCost: null, acceptancePercent: null, totalCostInState: 0 });
   });
+});
+
+it("search never returns unrelated schools and respects hard filters", () => {
+ const rows = [school, { ...school, name: "Westminster", city: "New Wilmington", state: "PA" }];
+ expect(searchColleges(rows, "miami", blankFilters(), 75, "FL").map(hit => hit.college.city)).toEqual(["Miami"]);
+ expect(searchColleges(rows, "miami", { ...blankFilters(), location: "in" }, 75, "NY")).toEqual([]);
+});
+it("deduplicates repeated campuses without merging distinct locations", () => {
+ expect(uniqueColleges([school, { ...school, id: "duplicate" }, { ...school, city: "Oxford" }])).toHaveLength(2);
+});
+it("excludes known non-bachelor schools from recommendations", () => {
+ expect(rankedDecks([{ ...school, degreeLevel: 1 }], blankFilters(), 75, "FL").forYou).toEqual([]);
 });

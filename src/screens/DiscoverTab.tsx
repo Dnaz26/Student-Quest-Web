@@ -21,6 +21,7 @@ import {
   money,
   normalizeFilters,
   rankedDecks,
+  scoreCollege,
   saveDiscover,
   searchColleges,
   searchMajors,
@@ -42,6 +43,10 @@ export function DiscoverTab() {
   const { profile, update } = useOnboarding();
   const profileRef = useRef(profile);
   profileRef.current = profile;
+  const [mode, setMode] = useState<"admissions" | "recommendation">(() => {
+    try { return localStorage.getItem("sq-discover-mode") === "admissions" ? "admissions" : "recommendation"; } catch { return "recommendation"; }
+  });
+  useEffect(() => { try { localStorage.setItem("sq-discover-mode", mode); } catch { /* Optional storage */ } }, [mode]);
   const [pill, setPill] = useState<DiscoverPill>("For You");
   const [catalog, setCatalog] = useState<CatalogCollege[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -87,14 +92,17 @@ export function DiscoverTab() {
   const decks = useMemo(() => {
     const built = rankedDecks(catalog ?? [], filters, scores.overall, home);
     const blocked = new Set([...(profile.discoverPasses ?? []), ...(profile.favorites ?? [])].map((name) => name.toLowerCase()));
-    const open = (rows: CatalogCollege[]) => rows.filter((college) => !blocked.has(college.name.toLowerCase()));
+    const open = (rows: CatalogCollege[]) => {
+      const available = rows.filter((college) => !blocked.has(college.name.toLowerCase()));
+      return mode === "admissions" ? available.sort((a, b) => (admissionChance(b.acceptancePercent, scores.overall) ?? -1) - (admissionChance(a.acceptancePercent, scores.overall) ?? -1)) : available;
+    };
     return {
       forYou: open(built.forYou),
       safety: open(built.safety),
       target: open(built.target),
       reach: open(built.reach),
     };
-  }, [catalog, filters, scores.overall, home, profile.discoverPasses, profile.favorites]);
+  }, [catalog, filters, scores.overall, home, profile.discoverPasses, profile.favorites, mode]);
 
   const list = listKey(pill);
   const college = pill === "Fun" ? funOrder[funCursor] ?? null : list ? decks[list][0] ?? null : null;
@@ -151,6 +159,7 @@ export function DiscoverTab() {
     const already = current.dreamSchoolRecords.some((school) => school.name.toLowerCase() === target.name.toLowerCase());
     let records = current.dreamSchoolRecords;
     let selected = current.selectedDreamSchoolId;
+    if (!already && records.length >= DREAM_SCHOOL_LIMIT) return;
     if (!already && records.length < DREAM_SCHOOL_LIMIT) {
       const record = {
         id: target.name,
@@ -207,14 +216,19 @@ export function DiscoverTab() {
     () => (catalog ? searchColleges(catalog, query, filters, scores.overall, home) : []),
     [catalog, query, filters, scores.overall, home],
   );
-  const visibleHits = hits;
+  const visibleHits = hits.map(hit => ({ ...hit, percent: mode === "admissions" ? admissionChance(hit.college.acceptancePercent, scores.overall) : hit.percent }));
+  const modeScore = (target: CatalogCollege) => mode === "admissions" ? admissionChance(target.acceptancePercent, scores.overall) : scoreCollege(target, filters, "forYou", scores.overall, home)?.overall ?? null;
 
   return (
     <div className="discover-page mx-auto w-full max-w-[880px]">
-      <header className="discover-header relative flex items-center justify-center gap-4">
+      <header className="discover-header discover-header-inline">
+      <div className="discover-mode-switch" role="group" aria-label="Discovery scoring mode">
+        <button type="button" aria-pressed={mode === "admissions"} onClick={() => setMode("admissions")} aria-label="Admissions Mode" title="Admissions Mode"><span aria-hidden="true">🎓</span></button>
+        <button type="button" aria-pressed={mode === "recommendation"} onClick={() => setMode("recommendation")} aria-label="Recommendation Mode" title="Recommendation Mode"><span aria-hidden="true">✨</span></button>
+      </div>
         <div className="text-center">
           <h1 className="text-[clamp(30px,4vw,54px)] font-black tracking-[-0.045em]">Find Your Match</h1>
-          <p className="text-[var(--ink-2)]">Explore colleges and build your list.</p>
+
         </div>
         <button
           type="button"
@@ -253,6 +267,7 @@ export function DiscoverTab() {
           <div className="mt-4">
             {pill === "Favorites" ? (
               <Favorites
+                score={modeScore}
                 names={profile.favorites ?? []}
                 catalog={catalog ?? []}
                 overall={scores.overall}
@@ -261,6 +276,7 @@ export function DiscoverTab() {
               />
             ) : pill === "Search" ? (
               <SearchPane
+                scoreLabel={mode === "admissions" ? "estimate" : "match"}
                 query={query}
                 hits={visibleHits}
                 onQuery={setQuery}
@@ -279,6 +295,8 @@ export function DiscoverTab() {
               <ListEmpty pill={pill} onReview={reviewAgain} onForYou={() => setPill("For You")} onRestart={() => setFunCursor(0)} />
             ) : (
               <CardStack
+                value={modeScore(college)}
+                scoreLabel={mode === "admissions" ? "Admission estimate" : "Recommendation match"}
                 college={college}
                 overall={scores.overall}
                 sheet={sheetCollege}
@@ -735,8 +753,8 @@ function FilterSheet({
 }
 
 function CardStack({
+  value, scoreLabel,
   college,
-  overall,
   sheet,
   onOpen,
   onCloseSheet,
@@ -752,15 +770,17 @@ function CardStack({
   onPass: () => void;
   onSave: () => void;
   canSave: boolean;
+  value: number | null;
+  scoreLabel: string;
 }) {
-  const chance = admissionChance(college.acceptancePercent, overall);
+  const chance = value;
   const chanceClass = `discover-match-${admissionChanceTone(chance)}`;
 
   return (
     <div className="discover-deck pb-28 md:pb-10">
       <div className="discover-card-wrap relative mx-auto max-w-[720px]">
         <SchoolCard college={college} onOpen={onOpen}>
-          <div className={cn("discover-match-value", chanceClass)} aria-label={chance == null ? "Admission chance unavailable" : `${chance}% provisional model estimate`}>{chance == null ? "—" : `${chance}%`}</div>
+          <div className={cn("discover-match-value", chanceClass)} aria-label={chance == null ? "Admission chance unavailable" : `${chance}% ${scoreLabel}`}>{chance == null ? "—" : `${chance}%`}<span className="block text-xs font-semibold tracking-normal">{scoreLabel}</span></div>
           <div className="discover-school-mark"><SchoolMark name={college.name} domain={college.domain} logoUrl={college.logoUrl} large /></div>
           <h2 className="discover-school-name">{college.name}</h2>
           <p className="discover-location">{[college.city, college.state].filter(Boolean).join(", ") || "United States"}</p>
@@ -831,12 +851,6 @@ function SchoolSheet({ college, onClose }: { college: CatalogCollege; onClose: (
     ["Location", [college.city, college.state].filter(Boolean).join(", ") || "—"],
     ["Climate", "—"],
   ];
-  const outcomes: [string, string][] = [
-    ["Graduation Rate", "—"],
-    ["Job Placement", "—"],
-    ["Avg. Starting Salary", "—"],
-    ["Internship Rate", "—"],
-  ];
 
   async function share() {
     const place = [college.city, college.state].filter(Boolean).join(", ");
@@ -898,7 +912,7 @@ function SchoolSheet({ college, onClose }: { college: CatalogCollege; onClose: (
       </div>
       <div className="mt-3 flex justify-center gap-2">
         {[0, 1].map((dot) => (
-          <span key={dot} className={cn("h-1.5 w-6 rounded-full", page === dot ? "bg-white" : "bg-white/25")} />
+          <button type="button" key={dot} aria-label={dot === 0 ? "Key facts" : "Your comparison"} aria-pressed={page === dot} onClick={() => scroller.current?.scrollTo({ left: dot * scroller.current.clientWidth, behavior: "smooth" })} className={cn("rounded-full px-3 py-2 text-xs font-bold", page === dot ? "bg-blue-600 text-white" : "bg-white/10 text-white/70")}>{dot === 0 ? "Key facts" : "Your comparison"}</button>
         ))}
       </div>
       <div
@@ -920,38 +934,50 @@ function SchoolSheet({ college, onClose }: { college: CatalogCollege; onClose: (
               </div>
             ))}
           </dl>
-          <h3 className="mt-5 text-[18px] font-black">Campus photos</h3>
-          <p className="mt-2 text-[14px] font-semibold text-[#9aa3c2]">No campus photos in the catalog.</p>
+
         </section>
         <section className="w-full shrink-0 snap-center overflow-y-auto px-5 pb-4">
-          <h3 className="text-[18px] font-black">Outcomes</h3>
-          {outcomes.some(([, value]) => value !== "—") ? (
-            <dl className="mt-3 grid grid-cols-2 gap-2">
-              {outcomes.filter(([, value]) => value !== "—").map(([label, value]) => (
-                <div key={label} className="rounded-[16px] border border-white/10 bg-white/[0.04] px-3.5 py-3">
-                  <dt className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-3)]">{label}</dt>
-                  <dd className="mt-1 text-[16px] font-semibold text-[var(--ink)]">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p className="mt-3 rounded-[16px] border border-white/10 bg-white/[0.04] px-4 py-3 text-[13.5px] text-[var(--ink-3)]">
-              Outcome data for {college.name} isn&apos;t in the catalog yet. Ask Questy how it compares to your other schools.
-            </p>
-          )}
+          <StudentComparison college={college} />
         </section>
       </div>
     </div>
   );
 }
 
+function StudentComparison({ college }: { college: CatalogCollege }) {
+  const { profile } = useOnboarding();
+  const rows = [
+    { label: "SAT", raw: profile.sat, average: college.averageSat, tolerance: 50, max: 1600, min: 400, tip: "Focus practice on your weakest SAT sections, then take a timed practice test." },
+    { label: "ACT", raw: profile.act, average: college.averageAct, tolerance: 1, max: 36, min: 1, tip: "Target your weakest ACT sections and review missed questions each week." },
+    { label: "GPA", raw: profile.gpaUnweighted, average: college.averageGpa, tolerance: 0.1, max: 4, min: 0, tip: "Prioritize improvement in core courses and ask teachers for a specific study plan." },
+  ];
+  return <div className="student-comparison">
+    <h3 className="text-lg font-black">You &amp; the school benchmark</h3>
+    <p className="mt-2 text-sm text-slate-300">Compare your scores with reported school averages. These are not a complete profile of admitted students.</p>
+    <div className="mt-4 space-y-3">{rows.map(row => {
+      const value = row.raw.trim() ? Number(row.raw) : null;
+      const comparable = value != null && Number.isFinite(value) && value >= row.min && value <= row.max && row.average != null && row.average > 0 && row.average <= row.max && (row.label !== "GPA" || (profile.gpaUnweightedScale ?? 4) === 4);
+      const delta = comparable ? value! - row.average! : 0;
+      const tone = !comparable ? "unknown" : delta < -row.tolerance ? "below" : delta > row.tolerance ? "above" : "near";
+      const label = { unknown: "Not comparable yet", below: "Below average", near: "Near average", above: "Above average" }[tone];
+      return <article key={row.label} className={`comparison-row comparison-${tone}`}>
+        <div className="flex items-center justify-between gap-3"><strong>{row.label}</strong><span className="comparison-status">{label}</span></div>
+        <div className="my-3 grid grid-cols-2 gap-3 text-sm"><div>You<strong className="block text-xl text-white">{value != null && Number.isFinite(value) ? value : "Not added"}</strong></div><div>School average<strong className="block text-xl text-white">{row.average ?? "Not reported"}</strong></div></div>
+        <p className="text-sm text-slate-300">{!comparable ? row.average == null ? "This school has not reported a usable benchmark. No comparison is assigned." : "Add a valid score on the same scale to compare." : tone === "below" ? row.tip : tone === "near" ? "You’re close to this benchmark. Keep building consistency while strengthening the rest of your application." : "This is an academic strength. Maintain it and focus on meaningful activities and clear application essays."}</p>
+      </article>;
+    })}</div>
+    <p className="mt-4 text-xs text-slate-300">Colors describe score differences only. Admissions also considers course rigor, essays, activities, and school-specific requirements.</p>
+  </div>;
+}
+
 function Favorites({
+  score,
   names,
   catalog,
-  overall,
   onOpen,
   onRemove,
 }: {
+  score: (college: CatalogCollege) => number | null;
   names: string[];
   catalog: CatalogCollege[];
   overall: number;
@@ -965,7 +991,7 @@ function Favorites({
     <ul className="space-y-3">
       {names.map((name, index) => {
         const college = catalog.find((item) => item.name.toLowerCase() === name.toLowerCase()) ?? stubCollege(name);
-        const chance = admissionChance(college.acceptancePercent, overall);
+        const chance = score(college);
         return <FavoriteRow key={name} rank={index + 1} college={college} chance={chance} onOpen={() => onOpen(college)} onRemove={() => onRemove(name)} />;
       })}
     </ul>
@@ -997,7 +1023,7 @@ function FavoriteRow({
       <div
         role="button"
         tabIndex={0}
-        className="relative flex items-center gap-3 bg-[rgb(14,22,52)] px-4 py-4"
+        className="relative mr-20 flex items-center gap-3 bg-[rgb(14,22,52)] px-4 py-4"
         style={{ transform: `translateX(${x}px)` }}
         onPointerDown={(event) => {
           moved.current = false;
@@ -1037,6 +1063,7 @@ function FavoriteRow({
 }
 
 function SearchPane({
+  scoreLabel,
   query,
   hits,
   onQuery,
@@ -1047,6 +1074,7 @@ function SearchPane({
   loading,
   failed,
 }: {
+  scoreLabel: string;
   query: string;
   hits: { college: CatalogCollege; percent: number | null }[];
   onQuery: (value: string) => void;
@@ -1071,7 +1099,7 @@ function SearchPane({
       <ul className="mt-3 space-y-2">
         {trimmed
           ? hits.map((hit) => (
-              <li key={hit.college.name} className="flex items-center gap-3 rounded-[28px] border border-white/10 bg-[rgb(14,22,52)] px-4 py-3">
+              <li key={`${hit.college.id ?? hit.college.name}:${hit.college.city}:${hit.college.state}`} className="flex items-center gap-3 rounded-[28px] border border-white/10 bg-[rgb(14,22,52)] px-4 py-3">
                 <button type="button" onClick={() => onOpen(hit.college)} className="flex min-w-0 flex-1 items-center gap-4 text-left">
                   <SchoolMark name={hit.college.name} domain={hit.college.domain} logoUrl={hit.college.logoUrl} />
                   <span className="min-w-0 flex-1">
@@ -1079,7 +1107,7 @@ function SearchPane({
                     <span className="mt-1 block truncate text-[14px] font-semibold text-[#9aa3c2]">{[hit.college.city, hit.college.state].filter(Boolean).join(", ")}</span>
                   </span>
                   <span className="font-black" style={{ color: chancePaint(hit.percent) }}>
-                    {hit.percent == null ? "—" : `${hit.percent}%`}
+                    {hit.percent == null ? "—" : `${hit.percent}% ${scoreLabel}`}
                   </span>
                 </button>
                 <button
@@ -1173,6 +1201,7 @@ function SchoolMark({ name, domain, logoUrl, large = false }: { name: string; do
   const src = sources[sourceIndex];
   return (
     <span className={cn("discover-logo-frame", large ? "discover-logo-frame-large" : "discover-logo-frame-list")} role="img" aria-label={src ? `${name} logo` : `${name} logo unavailable`}>
+      {!loaded && <Landmark aria-hidden="true" size={large ? 68 : 30} className="absolute text-[#8da9d9]" />}
       {src ? (
         <img
           key={src}

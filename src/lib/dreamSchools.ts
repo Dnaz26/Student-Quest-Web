@@ -5,7 +5,7 @@ import { admissionChance } from "./admission";
 import { lookupCatalogCollege } from "./collegeSearch";
 import { getSupabase } from "./supabase";
 
-export const DREAM_SCHOOL_LIMIT = 3;
+export const DREAM_SCHOOL_LIMIT = 10;
 
 export function chanceColor(percent: number): string {
   if (percent >= 76) return "text-[#34d399]";

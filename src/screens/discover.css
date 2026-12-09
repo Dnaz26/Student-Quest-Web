@@ -31,3 +31,36 @@
 .discover-actions .swipe-pass { background: linear-gradient(120deg,#b5003a,#ff5063); border-color: #ff8297; color: white; box-shadow: 0 0 22px #fa315c91,inset 0 1px 0 #ffffff7a; }
 .discover-actions .swipe-save { background: linear-gradient(120deg,#006d4b,#00da83); border-color: #6afbc0; color: white; box-shadow: 0 0 22px #00d8838c,inset 0 1px 0 #ffffff7a; }
 @media (max-width: 700px) { .discover-page::before { inset: 0; } .discover-header { padding-right: 45px; } .discover-header p { font-size: 13px; } .discover-tabs { justify-content: flex-start; } .discover-deck .discover-card { padding: 19px 17px; min-height: 530px; } .discover-school-mark { height: 194px; } .discover-logo-frame-large { width: 158px; height: 158px; } .discover-logo-frame-list { width: 64px; height: 64px; padding: 6px; } .discover-stats { gap: 5px; margin-top: 23px; } .discover-stats > div { padding: 9px 3px; } .discover-stats dt { font-size: 10px; } .discover-stats dd { font-size: clamp(14px,4vw,21px); } .discover-actions { margin-top: 23px; gap: 12px; } .discover-actions .discover-action-button { width: calc(50% - 6px) !important; height: 76px !important; font-size: 11px; } }
+
+.discover-mode-switch { display:flex; width:fit-content; max-width:100%; margin:0 auto 12px; padding:5px; gap:5px; border:1px solid #7ba6ff55; border-radius:999px; background:#081735; }
+.discover-mode-switch button { padding:12px 20px; border-radius:999px; color:#c9d0ea; font-weight:700; transition:background .2s,box-shadow .2s; }
+.discover-mode-switch button[aria-pressed="true"] { background:linear-gradient(120deg,#2455f5,#458bff); color:white; box-shadow:0 3px 18px #2455f544; }
+.discover-mode-switch button:focus-visible { outline:2px solid #99e9ff; outline-offset:2px; }
+@media(max-width:500px) { .discover-mode-switch button { padding:10px 12px; font-size:12px; } }
+
+.discover-header.discover-header-inline { display:grid; grid-template-columns:auto minmax(0,1fr) 44px; align-items:center; gap:16px; padding-right:0; }
+.discover-header-inline .discover-mode-switch { margin:0; padding:3px; gap:2px; }
+.discover-header-inline .discover-mode-switch button { padding:8px 10px; font-size:11px; line-height:1.2; white-space:nowrap; }
+.discover-header-inline .discover-filter { position:relative; inset:auto; }
+.discover-header-inline h1 { font-size:clamp(24px,3vw,42px); }
+.discover-header-inline p { font-size:13px; }
+@media(max-width:600px) {
+ .discover-header.discover-header-inline { grid-template-columns:110px minmax(0,1fr) 36px; gap:8px; }
+ .discover-header-inline .discover-mode-switch { flex-direction:column; border-radius:16px; }
+ .discover-header-inline .discover-mode-switch button { font-size:10px; padding:6px; }
+ .discover-header-inline h1 { font-size:23px; line-height:1.1; }
+ .discover-header-inline p { font-size:11px; margin-top:5px; }
+ .discover-header-inline .discover-filter { width:36px; height:36px; }
+}
+
+.discover-header.discover-header-inline { grid-template-columns:96px minmax(0,1fr) 96px; gap:12px; }
+.discover-header-inline .discover-mode-switch { flex-direction:row; justify-self:start; }
+.discover-header-inline .discover-mode-switch button { width:38px; height:38px; padding:0; font-size:20px; }
+.discover-header-inline .discover-filter { justify-self:end; }
+.discover-header-inline h1 { margin:0; text-align:center; }
+.comparison-row { border:1px solid #ffffff22; border-left:3px solid #94a3b8; border-radius:16px; padding:16px; background:#ffffff06; }
+.comparison-status { font-size:12px; font-weight:700; color:#94a3b8; }
+.comparison-below { border-left-color:#fb7185; } .comparison-below .comparison-status { color:#fb7185; }
+.comparison-near { border-left-color:#facc15; } .comparison-near .comparison-status { color:#facc15; }
+.comparison-above { border-left-color:#34d399; } .comparison-above .comparison-status { color:#34d399; }
+@media(max-width:500px) { .discover-header.discover-header-inline { grid-template-columns:76px minmax(0,1fr) 76px; gap:4px; } .discover-header-inline .discover-mode-switch button { width:31px; height:34px; font-size:18px; } .discover-header-inline h1 { font-size:clamp(18px,5vw,24px); } }

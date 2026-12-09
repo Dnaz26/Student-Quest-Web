@@ -356,6 +356,7 @@ export function rankedDecks(
 ): Record<RankedList, CatalogCollege[]> {
   const rows = catalog.flatMap((college) => {
     if (!passesHard(college, filters, home)) return [];
+    if (college.degreeLevel != null && college.degreeLevel !== 3) return [];
     const chance = admissionChance(college.acceptancePercent, userScore);
     const fit = fitFrom(contributions(college, filters, home), true).score;
     return [{ college, chance, fit, tuition: college.tuition }];
@@ -408,7 +409,7 @@ export function searchColleges(
   const needle = (collegeSearchAlias(query) ?? query).trim().toLowerCase();
   if (!needle) return [];
   return catalog
-    .filter((college) => college.name.toLowerCase().includes(needle) || college.city.toLowerCase().includes(needle))
+    .filter((college) => passesHard(college, filters, home) && (college.name.toLowerCase().includes(needle) || college.city.toLowerCase().includes(needle)))
     .map((college) => {
       const chance = admissionChance(college.acceptancePercent, userScore);
       if (chance == null || !passesHard(college, filters, home)) return { college, percent: null };
@@ -416,6 +417,8 @@ export function searchColleges(
       return { college, percent: displayPercent(0.7 * (chance / 100) + 0.3 * fit) };
     })
     .sort((left, right) => {
+      const nameMatch = Number(right.college.name.toLowerCase().includes(needle)) - Number(left.college.name.toLowerCase().includes(needle));
+      if (nameMatch) return nameMatch;
       const leftPercent = left.percent ?? -1;
       const rightPercent = right.percent ?? -1;
       if (leftPercent !== rightPercent) return rightPercent - leftPercent;
