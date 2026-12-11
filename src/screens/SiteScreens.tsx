@@ -1,3 +1,4 @@
+import { MobileScoreGain, RankUpCelebration, SidebarScore, useScoreCelebration } from "@/components/ScoreCelebration";
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Home, Landmark, Minimize2, Star, Users } from "lucide-react";
 import { RankGallery } from "@/components/RankGallery";
@@ -46,6 +47,7 @@ function QuestyWatch() {
 }
 
 export function SiteScreen() {
+  const { gain, dismiss } = useScoreCelebration();
   const [tab, setTab] = useState<Tab>("home");
   const [ranksOpen, setRanksOpen] = useState(false);
   const [homeSheet, setHomeSheet] = useState(false);
@@ -119,10 +121,7 @@ export function SiteScreen() {
 
       {/* Desktop: left glass side panel */}
       <aside className={cn("side-panel sq-shared-sidebar fixed inset-y-3 left-3 z-30 hidden w-[256px] flex-col rounded-[28px] p-4", !focusMode && "md:flex")} aria-label="StudentQuest">
-        <div className="flex items-center gap-2 px-2 pb-2 pt-2">
-          <img src="/questy.png" alt="" className="h-16 w-12 shrink-0 object-contain" />
-          <span className="text-[19px] font-semibold tracking-tight">StudentQuest</span>
-        </div>
+        <div className="sq-sidebar-wordmark">StudentQuest</div>
 
         <nav className="flex flex-col gap-1 pt-5">
           {TABS.map((item, position) => {
@@ -146,18 +145,7 @@ export function SiteScreen() {
           })}
         </nav>
 
-        {tab === "home" || tab === "update" ? null : <div className="mt-auto">
-          <button type="button" onClick={() => setRanksOpen(true)} className="side-card w-full rounded-[20px] p-4 text-left">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--accent-c)]">Your OVR</p>
-            <div className="mt-1 flex items-end justify-between">
-              <span className="text-[36px] font-bold leading-none tracking-[-0.04em]" style={{ fontFamily: "var(--display)" }}>{scores.overall}</span>
-              <span className="text-[11px] text-[var(--ink-3)]">Explore your ranks →</span>
-            </div>
-            <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/10">
-              <div className="progress-fill h-full rounded-full" style={{ width: `${scores.overall}%` }} />
-            </div>
-          </button>
-        </div>}
+        <div className="mt-auto pt-5"><SidebarScore key={gain?.id ?? "steady"} score={scores.overall} gain={gain} onOpen={() => setRanksOpen(true)}/></div>
       </aside>
 
       {focusMode ? (
@@ -185,6 +173,8 @@ export function SiteScreen() {
 
       {ranksOpen && <RankGallery profile={profile} ovr={scores.overall} onClose={() => setRanksOpen(false)} onImprove={() => { setRanksOpen(false); go("update"); }} />}
 
+      {gain?.promoted && <RankUpCelebration key={gain.id} gain={gain} onClose={dismiss}/>}
+      {gain && !gain.promoted && <><MobileScoreGain gain={gain}/><span className="sr-only" role="status">Profile saved. Your OVR increased by {gain.delta} to {gain.to}.</span></>}
       <CommandBar items={commands} onPick={go} open={commandOpen} onOpenChange={setCommandOpen} />
 
       {/* Phones: floating glass dock */}

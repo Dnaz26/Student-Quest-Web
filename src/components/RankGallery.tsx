@@ -1,4 +1,6 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { RankUpCelebration } from "./ScoreCelebration";
+import { scoreGain } from "@/lib/scoreCelebration";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowRight, Check, Sparkles, X } from "lucide-react";
 import { PlayerCard } from "./PlayerCard";
 import { nextTier, RANK_TIERS, tierFor } from "@/lib/rank";
@@ -13,6 +15,7 @@ const noop = () => {};
 export function RankGallery({ profile, ovr, onClose, onImprove }: {
   profile: Profile; ovr: number; onClose: () => void; onImprove: () => void;
 }) {
+  const [preview, setPreview] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const current = tierFor(ovr);
   const next = nextTier(current);
@@ -58,12 +61,14 @@ export function RankGallery({ profile, ovr, onClose, onImprove }: {
               <div className="rank-gallery__card-label">{isCurrent ? <><span className="rank-gallery__dot" /> You now</> : future ? <><Sparkles size={13} /> Future you</> : <><Check size={14} /> Milestone passed</>}</div>
               <PlayerCard name={name} username={profile.username} photo={profile.photo} photoFrame={profile.photoFrame} year={gradeName(profile.grade)} ovr={previewScore} onPhoto={noop} onProfile={noop} onRank={noop} onYear={noop} readOnly />
               <div className="rank-gallery__caption"><h2>{label(tier.name)}</h2><span>{tier.min}–{tier.max} OVR</span></div>
+              {tier.min > 0 && <button type="button" className="rank-gallery__preview" onClick={() => setPreview(tier.min)} aria-label={`Preview ${label(tier.name)} rank-up animation`}><Sparkles size={14}/>Preview celebration</button>}
               <p className="rank-gallery__note">{isCurrent ? "Your actual score" : future ? `Unlock at ${tier.min} OVR` : "Rank design preview"}</p>
             </article>;
           })}
         </div>
         <footer className="rank-gallery__footer"><span>YOUR PHOTO. YOUR HANDLE. YOUR POSSIBILITIES.</span><p>Only “You now” shows your current score. Other cards preview each rank’s starting OVR. Exploring designs never changes your score.</p></footer>
       </div>
+      {preview !== null && <RankUpCelebration gain={scoreGain(preview - 1, preview)!} preview onClose={() => setPreview(null)}/>}
     </dialog>
   );
 }

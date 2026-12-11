@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Clock3, GraduationCap, Mail, PenLine, Plus, Trophy, X, ClipboardCheck } from "lucide-react";
+import { patchFor } from "@/lib/metricsEntry";
+import { numberError, validateMetricsDraft } from "@/lib/metricsValidation";
+import { celebrateSavedScore } from "@/lib/scoreCelebration";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Check, Clock3, GraduationCap, Mail, PenLine, Plus, Trophy, X, ClipboardCheck, Bookmark, BookOpen } from "lucide-react";
 import { openPaywall, useIsPremium } from "@/components/Paywall";
 import { saveHomeProfile } from "@/lib/account";
 import { tierFor } from "@/lib/rank";
-import { isSenior, recomputeScores, withScoringEvidence } from "@/lib/scoring";
-import { metricsOf, recommenderScore, saveMetrics, testRows, visibleActivities, visibleClasses, visibleRecommenders } from "@/lib/update";
+import { displayedScores, isSenior, recomputeScores, withScoringEvidence } from "@/lib/scoring";
+import { metricsOf, saveMetrics, testRows, visibleActivities, visibleClasses, visibleRecommenders } from "@/lib/update";
 import { useOnboarding } from "@/onboarding/store";
-import type { MetricActivity, MetricClass, MetricEssay, MetricRecommender, Profile } from "@/onboarding/types";
+import type { Profile } from "@/onboarding/types";
 import "@/screens/metrics-notebook.css";
 
 type Section = "Academics" | "Testing" | "Activities" | "Essays" | "Rec Letters";
@@ -45,7 +48,7 @@ function items(profile: Profile, section: Section) {
 function makeDraft(profile: Profile, section: Section, id: string): Draft {
   const metrics = metricsOf(profile);
   if (section === "Academics") {
-    if (id === "gpa") return { gpa: profile.gpaWeighted || profile.gpaUnweighted, scale: String(profile.gpaWeighted ? profile.gpaWeightedScale ?? 5 : profile.gpaUnweightedScale ?? 4), type: profile.gpaWeighted ? "weighted" : "unweighted" };
+    if (id === "gpa") return { gpa: profile.gpaWeighted || profile.gpaUnweighted, scale: String(profile.gpaWeighted ? profile.gpaWeightedScale ?? 5 : 4), type: profile.gpaWeighted ? "weighted" : "unweighted" };
     const course = visibleClasses(profile).find((row) => row.id === id);
     return { name: course?.name || "", grade: course?.grade || "", rigor: course?.rigor || "Regular", teacher: course?.teacher || "" };
   }
@@ -61,57 +64,7 @@ function label(section: Section, id: string) {
   return `${id === NEW[section] ? "Add" : "Edit"} ${section === "Rec Letters" ? "rec letter" : section === "Activities" ? "activity" : section === "Essays" ? "essay" : "test score"}`;
 }
 
-function validate(section: Section, id: string, draft: Draft): string {
-  if (section === "Academics" && id === "gpa") {
-    const n = Number(draft.gpa);
-    if (!draft.gpa?.trim() || !Number.isFinite(n) || n < 0 || n > Number(draft.scale || "4.0")) return `Enter a GPA from 0 to ${draft.scale || "4.0"}.`;
-  } else if (section === "Academics") { if (!draft.name?.trim()) return "Enter a course name."; }
-  else if (section === "Testing") { const n = Number(draft.score); if (!draft.score?.trim() || !Number.isFinite(n) || n < (draft.test === "ACT" ? 1 : 400) || n > (draft.test === "ACT" ? 36 : 1600)) return draft.test === "ACT" ? "Enter an ACT score from 1 to 36." : "Enter an SAT score from 400 to 1600."; }
-  else if (section === "Activities") { if (draft.title?.trim().length < 2 || !draft.what?.trim()) return "Enter an activity name and what you did."; }
-  else if (section === "Essays") { if (!draft.title?.trim() || !draft.body?.trim()) return "Enter an essay title and draft."; }
-  else if (!draft.name?.trim()) return "Enter the recommender's name.";
-  return "";
-}
 
-function patchFor(profile: Profile, section: Section, id: string, draft: Draft): Partial<Profile> {
-  const metrics = metricsOf(profile);
-  if (section === "Academics" && id === "gpa") return draft.type === "weighted" ? { gpaWeighted: draft.gpa, gpaWeightedScale: Number(draft.scale) } : { gpaUnweighted: draft.gpa, gpaUnweightedScale: Number(draft.scale) };
-  if (section === "Academics") {
-    const old = visibleClasses(profile);
-    const base = old.find((course) => course.id === id);
-    const row: MetricClass = { id: base?.id || id, name: draft.name.trim(), grade: draft.grade, teacher: draft.teacher, rigor: draft.rigor as MetricClass["rigor"], kind: base?.kind || "Core", icon: base?.icon || "book", notes: base?.notes || "", complete: !!draft.grade, entries: draft.grade ? [...(base?.entries || []), { title: "Class grade", score: draft.grade, at: new Date().toISOString() }] : base?.entries || [] };
-    const classes = base ? old.map((course) => course.id === id ? row : course) : [...old, row];
-    return { metrics: { ...metrics, classes }, classes: classes.map((course) => ({ name: course.name, grade: course.grade, standing: course.rigor })) };
-  }
-  if (section === "Testing") {
-    const old = metrics.tests;
-    const test = draft.test as "SAT" | "ACT";
-    const score = Number(draft.score);
-    const row = { id, test, score };
-    const tests = old.some((item) => item.id === id) ? old.map((item) => item.id === id ? row : item) : [...old, row];
-    const best = Math.max(score, ...tests.filter((item) => item.test === test).map((item) => item.score));
-    return { metrics: { ...metrics, tests }, [test === "SAT" ? "sat" : "act"]: String(best) };
-  }
-  if (section === "Activities") {
-    const old = visibleActivities(profile);
-    const base = old.find((item) => item.id === id);
-    const row: MetricActivity = { id: base?.id || id, title: draft.title.trim(), role: draft.role, category: base?.category || "Activity", hours: draft.hours, year: draft.year, what: draft.what.trim(), impact: draft.impact, duration: base?.duration || "", photo: base?.photo || false };
-    const activities = base ? old.map((item) => item.id === id ? row : item) : [...old, row];
-    return { metrics: { ...metrics, activities }, activityCards: activities.map((item) => ({ name: item.title, role: item.role || "Member", impact: item.impact, duration: item.duration, unit: "years" as const })) };
-  }
-  if (section === "Essays") {
-    const old = metrics.essays;
-    const base = old.find((item) => item.id === id);
-    const row: MetricEssay = { id: base?.id || id, title: draft.title.trim(), body: draft.body.trim(), ratings: base?.ratings || [0, 0, 0, 0, 0, 0] };
-    const essays = base ? old.map((item) => item.id === id ? row : item) : [...old, row];
-    return { metrics: { ...metrics, essays, commonApp: draft.body.trim(), essayTopic: draft.title.trim() } };
-  }
-  const old = visibleRecommenders(profile);
-  const base = old.find((person) => person.id === id);
-  const row: MetricRecommender = { id: base?.id || id, name: draft.name.trim(), did: draft.did, relationship: draft.relationship, status: draft.status };
-  const recommenders = base ? old.map((person) => person.id === id ? row : person) : [...old, row];
-  return { metrics: { ...metrics, recommenders }, letters: recommenders.map((person) => ({ name: person.name, how: person.did, impact: person.relationship, score: recommenderScore(person.did, person.relationship) })) };
-}
 
 export function MetricsNotebook() {
   const { hydrated, profile, update } = useOnboarding();
@@ -143,12 +96,14 @@ export function MetricsNotebook() {
     const next = makeDraft(profile, nextSection, id);
     setView("form"); setSection(nextSection); setSelected(id); setDraft(next); setBaseline(JSON.stringify(next)); setError(""); setNotice("");
   }
-  function change(key: string, value: string) { setDraft((current) => ({ ...current, [key]: value })); setError(""); }
+  function change(key: string, value: string) { setDraft((current) => ({ ...current, [key]: value })); setError(""); setNotice(""); }
   function cancel() { if (dirty && !window.confirm("Discard unsaved changes?")) return; const next = makeDraft(profile, section, selected); setDraft(next); setBaseline(JSON.stringify(next)); setError(""); }
   async function save() {
-    if (profile.signedIn && !premium) { openPaywall(`Update your ${section.toLowerCase()} with Premium.`); return; }
-    const issue = validate(section, selected, draft);
+    if (saving || !hydrated) return;
+    if (section === "Essays" && !isSenior(profile.grade)) return;
+    const issue = validateMetricsDraft(section, selected, draft);
     if (issue) { setError(issue); return; }
+    if (profile.signedIn && !premium) { openPaywall(`Update your ${section.toLowerCase()} with Premium.`); return; }
     setSaving(true); setError("");
     const savedId = selected === NEW[section] ? ID() : selected;
     const patch = patchFor(profile, section, savedId, draft);
@@ -168,6 +123,7 @@ export function MetricsNotebook() {
     try {
       if (profile.signedIn) { await saveHomeProfile(stored); await saveMetrics(stored); }
       update({ ...patch, improvementEvidence: next.improvementEvidence, savedScores, improvementSeries, rankTier: stored.rankTier });
+      celebrateSavedScore(displayedScores(profile).overall, savedScores.overall);
       setSelected(savedId); setNotice("Saved successfully"); setHighlight(savedId); setBaseline(JSON.stringify(draft));
       window.setTimeout(() => setHighlight(""), 2500);
     } catch { setError("Could not save. Your edits are still here. Please try again."); }
@@ -177,27 +133,29 @@ export function MetricsNotebook() {
   const savedRows = rows.filter((row) => row.id !== "gpa" || !!(profile.gpaUnweighted || profile.gpaWeighted).trim());
   const descriptions: Record<Section, string> = { Academics: "Your grades and coursework.", Testing: "Keep your test scores in one place.", Activities: "Share what you do beyond the classroom.", Essays: "Keep your ideas and writing together.", "Rec Letters": "Manage your recommenders and request status." };
   const Icon = ICONS[section];
-  return <main className="sq-notebook-page sq-metrics-form-first">
-    <header className="sq-notebook-head"><div><h1>Update your profile</h1><p className="sq-metrics-subtitle">Add your details. Keep everything in one place.</p></div><div className="sq-notebook-progress" aria-label={`${complete} of 5 complete`}><span className="sq-notebook-segments">{counts.map((item, index) => <i key={index} className={item === "complete" ? "on" : ""} />)}</span><b>{complete} of 5 complete</b></div></header>
+  return <main className="sq-notebook-page sq-metrics-form-first sq-metrics-glass">
+    <header className="sq-notebook-head"><div className="sq-metrics-intro"><div><h1>Your profile, moving forward.</h1><p className="sq-metrics-subtitle">Add your details. Keep everything in one place.</p></div></div><div className="sq-metrics-ring" role="img" aria-label={`${complete} of 5 complete`}><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/><circle className="sq-metrics-ring-value" cx="50" cy="50" r="43" pathLength="100" strokeDasharray={`${complete * 20} 100`}/></svg><span><b>{complete} of 5</b><small>complete</small></span></div></header>
     <div className="sq-notebook-tabs" role="tablist" aria-label="Metrics sections">{SECTIONS.map((name) => { const SIcon = ICONS[name]; const state = status(profile, name); const StateIcon = state === "complete" ? Check : state === "progress" ? Clock3 : X; return <button key={name} type="button" role="tab" disabled={saving} aria-selected={section === name} className={`sq-notebook-tab ${section === name ? "selected" : ""} ${state}`} onClick={() => select(name, name === "Academics" ? "gpa" : items(profile, name)[0]?.id || NEW[name])}><span className="sq-notebook-tab-title"><SIcon size={25}/><strong>{name}</strong></span><span className="sq-notebook-tab-status"><StateIcon size={16}/>{state === "complete" ? "Complete" : state === "progress" ? "In progress" : "Not started"}</span></button>; })}</div>
     <div className="sq-metrics-workspace">
-      <header className="sq-metrics-workspace-head"><div><h2>{section}</h2><p>{descriptions[section]}</p></div><div className="sq-metrics-modes" aria-label="Entry views"><button type="button" aria-pressed={view === "form"} onClick={() => setView("form")}>Add or update</button><button type="button" aria-pressed={view === "saved"} onClick={() => setView("saved")}>Saved entries ({savedRows.length})</button></div></header>
+      <header className="sq-metrics-workspace-head"><div><h2>{section}</h2><p>{descriptions[section]}</p></div><div className="sq-metrics-modes" aria-label="Entry views"><button type="button" disabled={saving} aria-pressed={view === "saved"} onClick={() => setView(view === "saved" ? "form" : "saved")}><Bookmark size={18}/>{view === "saved" ? "Back to editor" : `Saved entries (${savedRows.length})`}</button></div></header>
       {view === "saved" ? <section className="sq-metrics-saved" aria-label={`Saved ${section.toLowerCase()}`}><div className="sq-metrics-saved-head"><h3>Saved {section.toLowerCase()}</h3><button disabled={saving || locked} type="button" onClick={() => select(section, NEW[section])}><Plus size={17}/>Add {NEW[section]}</button></div>
         {savedRows.length ? <div className="sq-notebook-rows">{savedRows.map((row) => <button type="button" key={row.id} disabled={saving} className={`sq-notebook-row ${highlight === row.id ? "recent" : ""}`} onClick={() => select(section, row.id)}><Icon size={22}/><span><strong>{row.title}</strong><small>{row.detail}</small></span><PenLine size={17}/><b>Edit</b></button>)}</div> : <p className="sq-notebook-empty">{locked ? "Essays unlock in senior year." : `No saved entries yet. Add your first ${NEW[section]} to get started.`}</p>}
       </section> : <section className="sq-notebook-editor">
-        {section === "Academics" && <div className="sq-metrics-entry-types"><button type="button" disabled={saving} aria-pressed={selected === "gpa"} onClick={() => select(section, "gpa")}>GPA</button><button type="button" disabled={saving} aria-pressed={selected !== "gpa"} onClick={() => select(section, "course")}>Course</button></div>}
-        <h3 className="sq-metrics-form-title">{section === "Academics" && selected === "gpa" ? "Your GPA" : label(section, selected)}</h3><p className="sq-metrics-form-help">{section === "Academics" && selected === "gpa" ? "Use the GPA shown on your transcript." : "Add your information below. You can return to edit it anytime."}</p><fieldset disabled={saving} className="sq-notebook-fields">
-        {section === "Academics" && selected === "gpa" ? <><Field title="GPA" value={draft.gpa} onChange={(v)=>change("gpa",v)} type="number" placeholder="3.80"/><Field title="Grading scale" value={draft.scale} onChange={(v)=>change("scale",v)} choices={["4","5","6","100"]}/><div className="sq-notebook-control sq-notebook-wide"><span>GPA type</span><div className="sq-notebook-radio">{["unweighted","weighted"].map((v)=><label key={v}><input type="radio" name="gpa-type" checked={draft.type===v} onChange={()=>{setDraft((current)=>({...current,type:v,gpa:v === "weighted" ? profile.gpaWeighted : profile.gpaUnweighted,scale:String(v === "weighted" ? profile.gpaWeightedScale ?? 5 : profile.gpaUnweightedScale ?? 4)}));setError("");}}/>{v[0].toUpperCase()+v.slice(1)}</label>)}</div></div></> : null}
-        {section === "Academics" && selected !== "gpa" ? <><Field title="Course name" value={draft.name} onChange={(v)=>change("name",v)}/><Field title="Grade" value={draft.grade} onChange={(v)=>change("grade",v)} choices={["","A+","A","A-","B+","B","B-","C+","C","D","F"]}/><Field title="Rigor" value={draft.rigor} onChange={(v)=>change("rigor",v)} choices={["Regular","Honors","AP"]}/><Field title="Teacher" value={draft.teacher} onChange={(v)=>change("teacher",v)}/></> : null}
-        {section === "Testing" ? <><Field title="Test" value={draft.test} onChange={(v)=>change("test",v)} choices={["SAT","ACT"]}/><Field title="Total / Composite score" value={draft.score} onChange={(v)=>change("score",v)} type="number" placeholder={draft.test === "ACT" ? "34" : "1530"}/></> : null}
-        {section === "Activities" ? <><Field title="Activity name" value={draft.title} onChange={(v)=>change("title",v)}/><Field title="Role" value={draft.role} onChange={(v)=>change("role",v)}/><Field title="Grades / Years" value={draft.year} onChange={(v)=>change("year",v)}/><Field title="Hours per week" value={draft.hours} onChange={(v)=>change("hours",v)}/><Field title="What you did" value={draft.what} onChange={(v)=>change("what",v)}/><Field title="Impact" value={draft.impact} onChange={(v)=>change("impact",v)}/></> : null}
-        {section === "Essays" ? !isSenior(profile.grade) ? <p className="sq-notebook-empty">Essays unlock in senior year.</p> : <><Field title="Essay title" value={draft.title} onChange={(v)=>change("title",v)}/><label className="sq-notebook-control sq-notebook-wide"><span>Writing draft</span><textarea value={draft.body} onChange={(e)=>change("body",e.target.value)} rows={5}/></label></> : null}
-        {section === "Rec Letters" ? <><Field title="Recommender" value={draft.name} onChange={(v)=>change("name",v)}/><Field title="What you did for them" value={draft.did} onChange={(v)=>change("did",v)}/><Field title="Relationship" value={draft.relationship} onChange={(v)=>change("relationship",v)}/><Field title="Request status" value={draft.status} onChange={(v)=>change("status",v)} choices={["Requested","Received","Complete"]}/></> : null}
-      </fieldset>{error && <p className="sq-notebook-error" role="alert">{error}</p>}{notice && !error && <p className="sq-notebook-notice" role="status">{notice}</p>}<div className="sq-notebook-actions"><p>Only saved changes appear in your profile.</p><button type="button" onClick={cancel} disabled={saving}>Cancel</button><button type="button" onClick={save} disabled={saving || (section === "Essays" && !isSenior(profile.grade))}>{saving ? "Saving…" : section === "Academics" && selected === "gpa" ? "Save GPA" : "Save entry"}</button></div></section>}
+        {section === "Academics" && <div className="sq-metrics-entry-types"><button type="button" disabled={saving} aria-pressed={selected === "gpa"} onClick={() => select(section, "gpa")}>GPA</button><button type="button" disabled={saving} aria-pressed={selected !== "gpa"} onClick={() => select(section, "course")}>Courses</button></div>}
+        <h3 className="sq-metrics-form-title">{section === "Academics" && selected === "gpa" ? "Your GPA" : label(section, selected)}</h3><p className="sq-metrics-form-help">{section === "Academics" && selected === "gpa" ? "Unweighted GPA: 0–4. Weighted GPA: use your transcript’s grading scale." : "Add your information below. You can return to edit it anytime."}</p><fieldset disabled={saving} className="sq-notebook-fields">
+        {section === "Academics" && selected === "gpa" ? <><Field title="GPA" value={draft.gpa} onChange={(v)=>change("gpa",v)} type="number" min={0} max={Number(draft.scale || 4)} step={0.01} placeholder="3.80"/><Field title="Grading scale" value={draft.scale} onChange={(v)=>change("scale",v)} choices={draft.type === "weighted" ? ["4","5","6","100"] : ["4"]}/><div className="sq-notebook-control sq-notebook-wide"><span>GPA type</span><div className="sq-notebook-radio">{["unweighted","weighted"].map((v)=><label key={v}><input type="radio" name="gpa-type" checked={draft.type===v} onChange={()=>{setDraft((current)=>({...current,type:v,gpa:v === "weighted" ? profile.gpaWeighted : profile.gpaUnweighted,scale:String(v === "weighted" ? profile.gpaWeightedScale ?? 5 : 4)}));setError("");}}/>{v[0].toUpperCase()+v.slice(1)}</label>)}</div></div></> : null}
+        {section === "Academics" && selected !== "gpa" ? <><Field title="Course name" value={draft.name} onChange={(v)=>change("name",v)}/><Field title="Grade" value={draft.grade} onChange={(v)=>change("grade",v)} choices={["","A+","A","A-","B+","B","B-","C+","C","C-","D+","D","D-","F"]}/><Field title="Rigor" value={draft.rigor} onChange={(v)=>change("rigor",v)} choices={["Regular","Honors","AP"]}/><Field title="Teacher" value={draft.teacher} onChange={(v)=>change("teacher",v)}/></> : null}
+        {section === "Testing" ? <><Field title="Test" value={draft.test} onChange={(v)=>change("test",v)} choices={["SAT","ACT"]}/><Field title="Total / Composite score" value={draft.score} onChange={(v)=>change("score",v)} type="number" min={draft.test === "ACT" ? 1 : 400} max={draft.test === "ACT" ? 36 : 1600} step={draft.test === "ACT" ? 1 : 10} placeholder={draft.test === "ACT" ? "34" : "1530"}/></> : null}
+        {section === "Activities" ? <><Field title="Activity name" value={draft.title} onChange={(v)=>change("title",v)}/><Field title="Role" value={draft.role} onChange={(v)=>change("role",v)}/><Field title="Grades / Years" value={draft.year} onChange={(v)=>change("year",v)}/><Field title="Hours per week" type="number" min={0} max={168} step={0.01} value={draft.hours} onChange={(v)=>change("hours",v)}/><Field title="What you did" maxLength={2000} value={draft.what} onChange={(v)=>change("what",v)}/><Field title="Impact" maxLength={2000} value={draft.impact} onChange={(v)=>change("impact",v)}/></> : null}
+        {section === "Essays" ? !isSenior(profile.grade) ? <p className="sq-notebook-empty">Essays unlock in senior year.</p> : <><Field title="Essay title" maxLength={160} value={draft.title} onChange={(v)=>change("title",v)}/><label className="sq-notebook-control sq-notebook-wide"><span>Writing draft</span><textarea value={draft.body} onChange={(e)=>change("body",e.target.value)} rows={5} maxLength={20000}/></label></> : null}
+        {section === "Rec Letters" ? <><Field title="Recommender" maxLength={100} value={draft.name} onChange={(v)=>change("name",v)}/><Field title="What you did for them" maxLength={2000} value={draft.did} onChange={(v)=>change("did",v)}/><Field title="Relationship" maxLength={200} value={draft.relationship} onChange={(v)=>change("relationship",v)}/><Field title="Request status" value={draft.status} onChange={(v)=>change("status",v)} choices={["Requested","Received","Complete"]}/></> : null}
+      </fieldset>{section === "Academics" && <section className="sq-metrics-coursework" aria-label="Coursework"><div className="sq-metrics-saved-head"><div><h3>Coursework ({visibleClasses(profile).length})</h3><p>Your saved courses and grades.</p></div><button type="button" disabled={saving} onClick={() => select("Academics", "course")}><Plus size={18}/>Add course</button></div>{visibleClasses(profile).length ? <div className="sq-metrics-course-table"><div className="sq-metrics-course-labels"><span>Course</span><span>Rigor</span><span>Grade</span><span/></div>{visibleClasses(profile).map(course => <button type="button" disabled={saving} key={course.id} onClick={() => select("Academics", course.id)} aria-label={`Edit ${course.name}`} className="sq-metrics-course-row"><span><BookOpen size={20}/>{course.name}</span><span>{course.rigor}</span><span>{course.grade || "Not entered"}</span><PenLine size={17}/></button>)}</div> : <p className="sq-notebook-empty">Add your first course to build your academic profile.</p>}</section>}{error && <p className="sq-notebook-error" role="alert">{error}</p>}{notice && !error && <p className="sq-notebook-notice" role="status">{notice}</p>}<div className="sq-notebook-actions"><p>Only saved changes appear in your profile.</p><button type="button" onClick={cancel} disabled={saving}>Cancel</button><button type="button" onClick={save} disabled={saving || (section === "Essays" && !isSenior(profile.grade))}><Check size={19}/>{saving ? "Saving…" : "Save changes"}</button></div></section>}
     </div>
   </main>;
 }
 
-function Field({title,value,onChange,choices,type="text",placeholder}: {title:string;value:string;onChange:(value:string)=>void;choices?:string[];type?:string;placeholder?:string}) {
-  return <label className="sq-notebook-control"><span>{title}</span>{choices ? <select value={value || choices[0]} onChange={(e)=>onChange(e.target.value)}>{choices.map((choice)=><option key={choice} value={choice}>{choice || "Select"}</option>)}</select> : <input type={type} value={value || ""} onChange={(e)=>onChange(e.target.value)} placeholder={placeholder}/>}</label>;
+function Field({title,value,onChange,choices,type="text",placeholder,min,max,step,maxLength=120}: {title:string;value:string;onChange:(value:string)=>void;choices?:string[];type?:string;placeholder?:string;min?:number;max?:number;step?:number;maxLength?:number}) {
+  const errorId = useId();
+  const issue = type === "number" && value?.trim() && min !== undefined && max !== undefined ? numberError(value,title,min,max,{integer:step === 1 || step === 10,multiple:step === 10 ? 10 : undefined,decimals:step === 0.01 ? 2 : undefined}) : "";
+  return <label className="sq-notebook-control"><span>{title}</span>{choices ? <select value={value ?? choices[0]} onChange={(e)=>onChange(e.target.value)}>{choices.map((choice)=><option key={choice} value={choice}>{choice || "Select"}</option>)}</select> : <input type={type} value={value || ""} min={min} max={max} step={step} maxLength={maxLength} inputMode={type === "number" ? step === 0.01 ? "decimal" : "numeric" : undefined} aria-invalid={!!issue} aria-describedby={issue ? errorId : undefined} onChange={(e)=>onChange(e.target.value)} placeholder={placeholder}/>} {issue && <small id={errorId} className="sq-notebook-error">{issue}</small>}</label>;
 }

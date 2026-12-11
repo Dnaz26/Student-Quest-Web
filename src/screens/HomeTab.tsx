@@ -1,3 +1,5 @@
+import { numberError, personNameError } from "@/lib/metricsValidation";
+import { celebrateSavedScore } from "@/lib/scoreCelebration";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowLeft, ClipboardCheck, GraduationCap, Lock, Mail, Minus, PenLine, Plus, RotateCcw, RotateCw, Settings, Trash2, TrendingUp, Users, X } from "lucide-react";
 import { ActionButton, Questy } from "@/components/ui";
@@ -62,7 +64,7 @@ export function HomeTab({ setTab, onSheet, onOpenRanks }: { setTab: (tab: Tab) =
     const improvementSeries = pushSeries(next.improvementSeries, savedScores);
     const full = { ...patch, improvementEvidence: next.improvementEvidence, savedScores, rankTier, improvementSeries };
     update(full);
-    void saveHomeProfile({ ...next, ...full });
+    void saveHomeProfile({ ...next, ...full }).then(() => celebrateSavedScore(scores.overall, savedScores.overall)).catch(() => { /* Local profile remains saved; do not celebrate a failed cloud save. */ });
   }
 
   if (sheet === "settings") {
@@ -389,10 +391,10 @@ function EditProfile({ profile, onSave }: { profile: Profile; onSave: (patch: Pa
   );
 }
 
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function Field({ label, value, onChange, min, max, step }: { label: string; value: string; onChange: (value: string) => void; min?: number; max?: number; step?: number }) {
   return (
     <label className="field">
-      <input aria-label={label} placeholder={label} value={value} onChange={(event) => onChange(event.target.value)} />
+      <input type={min !== undefined ? "number" : "text"} min={min} max={max} step={step} maxLength={2000} aria-label={label} placeholder={label} value={value} onChange={(event) => onChange(event.target.value)} />
     </label>
   );
 }
@@ -465,6 +467,7 @@ function SchoolScreen({
 
 function AcademicsEditor({ profile, onSave }: { profile: Profile; onSave: (patch: Partial<Profile>) => void }) {
   const [classes, setClasses] = useState<ClassSlot[]>(profile.classes.filter((item) => item.name.trim()).concat([{ name: "", grade: "", standing: "" }]));
+  const [error, setError] = useState("");
   const [unweighted, setUnweighted] = useState(profile.gpaUnweighted);
   const [weighted, setWeighted] = useState(profile.gpaWeighted);
   return (
@@ -472,7 +475,10 @@ function AcademicsEditor({ profile, onSave }: { profile: Profile; onSave: (patch
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
+        const issue = numberError(unweighted,"Unweighted GPA",0,4,{optional:true,decimals:2}) || numberError(weighted,"Weighted GPA",0,profile.gpaWeightedScale ?? 5,{optional:true,decimals:2}) || classes.map(row => row.grade.trim() ? numberError(row.grade,"Class grade",0,100,{decimals:2}) : "").find(Boolean);
+        if(issue) { setError(issue); return; }
         onSave({
+          gpaUnweightedScale: 4,
           classes: classes.filter((item) => item.name.trim()),
           gpaUnweighted: unweighted.trim(),
           gpaWeighted: weighted.trim(),
@@ -480,23 +486,24 @@ function AcademicsEditor({ profile, onSave }: { profile: Profile; onSave: (patch
         });
       }}
     >
-      <Field label="Unweighted GPA" value={unweighted} onChange={setUnweighted} />
-      <Field label="Weighted GPA" value={weighted} onChange={setWeighted} />
+      <Field label="Unweighted GPA" min={0} max={4} step={0.01} value={unweighted} onChange={setUnweighted} />
+      <Field label="Weighted GPA" min={0} max={profile.gpaWeightedScale ?? 5} step={0.01} value={weighted} onChange={setWeighted} />
       {classes.map((item, index) => (
         <div key={index} className="grid grid-cols-[1fr_90px] gap-2">
           <Field label="Class" value={item.name} onChange={(name) => setClasses(replace(classes, index, { ...item, name }))} />
-          <Field label="Grade %" value={item.grade} onChange={(grade) => setClasses(replace(classes, index, { ...item, grade }))} />
+          <Field label="Grade %" min={0} max={100} step={0.01} value={item.grade} onChange={(grade) => setClasses(replace(classes, index, { ...item, grade }))} />
         </div>
       ))}
       <button type="button" onClick={() => setClasses([...classes, { name: "", grade: "", standing: "" }])} className="text-left text-[15px] font-extrabold text-[#8ea0ff]">
         Add class
       </button>
-      <ActionButton type="submit">Save</ActionButton>
+      {error && <p role="alert" className="text-red-300">{error}</p>}<ActionButton type="submit">Save</ActionButton>
     </form>
   );
 }
 
 function TestingEditor({ profile, onSave }: { profile: Profile; onSave: (patch: Partial<Profile>) => void }) {
+  const [error, setError] = useState("");
   const [sat, setSat] = useState(profile.sat);
   const [act, setAct] = useState(profile.act);
   const [testOptional, setTestOptional] = useState(profile.testOptional ?? false);
@@ -507,6 +514,8 @@ function TestingEditor({ profile, onSave }: { profile: Profile; onSave: (patch: 
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
+        const issue = numberError(sat,"SAT",400,1600,{optional:true,integer:true,multiple:10}) || numberError(act,"ACT",1,36,{optional:true,integer:true}) || [...apTests.map(row => ({...row,max:5,label:"AP"})),...ibTests.map(row => ({...row,max:7,label:"IB"}))].map(row => !row.name.trim() && !row.score.trim() ? "" : !row.name.trim() ? "Enter the exam name." : numberError(row.score,row.label,1,row.max,{integer:true})).find(Boolean);
+        if(issue) { setError(issue); return; }
         onSave({
           testOptional,
           sat: sat.trim(),
@@ -518,8 +527,8 @@ function TestingEditor({ profile, onSave }: { profile: Profile; onSave: (patch: 
     >
       <label className="flex items-center gap-2"><input type="checkbox" checked={testOptional} onChange={(event) => setTestOptional(event.target.checked)} />Use test-optional OVR weights</label>
       <p className="text-sm">SAT/ACT contributes 85% of Testing; AP/IB contributes 15%.</p>
-      <Field label="SAT" value={sat} onChange={setSat} />
-      <Field label="ACT" value={act} onChange={setAct} />
+      <Field label="SAT" min={400} max={1600} step={10} value={sat} onChange={setSat} />
+      <Field label="ACT" min={1} max={36} step={1} value={act} onChange={setAct} />
       <p className="text-[13px] font-extrabold tracking-[0.12em] text-[#8ea0ff]">AP</p>
       {apTests.map((exam, index) => (
         <ExamFields key={`ap-${index}`} exam={exam} onChange={(next) => setAp(replace(apTests, index, next))} />
@@ -534,7 +543,7 @@ function TestingEditor({ profile, onSave }: { profile: Profile; onSave: (patch: 
       <button type="button" onClick={() => setIb([...ibTests, { name: "", score: "" }])} className="text-left text-[15px] font-extrabold text-[#8ea0ff]">
         Add IB
       </button>
-      <ActionButton type="submit">Save</ActionButton>
+      {error && <p role="alert" className="text-red-300">{error}</p>}<ActionButton type="submit">Save</ActionButton>
     </form>
   );
 }
@@ -549,12 +558,15 @@ function ExamFields({ exam, onChange }: { exam: ExamScore; onChange: (exam: Exam
 }
 
 function ActivitiesEditor({ profile, onSave }: { profile: Profile; onSave: (patch: Partial<Profile>) => void }) {
+  const [error, setError] = useState("");
   const [cards, setCards] = useState(profile.activityCards.filter((card) => card.name.trim()).concat([{ name: "", role: "", impact: "", duration: "", unit: "years" as const }]));
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
+        const issue = cards.filter(card => card.name.trim()).map(card => numberError(card.duration,"Duration",0,card.unit === "years" ? 20 : 240,{optional:true,decimals:2})).find(Boolean);
+        if(issue) { setError(issue); return; }
         onSave({ activityCards: cards.filter((card) => card.name.trim()) });
       }}
     >
@@ -573,7 +585,7 @@ function ActivitiesEditor({ profile, onSave }: { profile: Profile; onSave: (patc
       >
         Add activity
       </button>
-      <ActionButton type="submit">Save</ActionButton>
+      {error && <p role="alert" className="text-red-300">{error}</p>}<ActionButton type="submit">Save</ActionButton>
     </form>
   );
 }
@@ -609,12 +621,15 @@ function EssayEditor({ profile, onSave }: { profile: Profile; onSave: (ratings: 
 }
 
 function LettersEditor({ profile, onSave }: { profile: Profile; onSave: (letters: Letter[]) => void }) {
+  const [error, setError] = useState("");
   const [letters, setLetters] = useState<Letter[]>(profile.letters.filter((letter) => letter.name.trim()).concat([{ name: "", how: "", impact: "", score: 0 }]));
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
+        const issue = letters.filter(letter => letter.name.trim() || letter.score).map(letter => personNameError(letter.name,"Recommender name") || numberError(String(letter.score),"Recommender score",0,100,{integer:true})).find(Boolean);
+        if(issue) { setError(issue); return; }
         onSave(letters.filter((letter) => letter.name.trim()));
       }}
     >
@@ -622,7 +637,7 @@ function LettersEditor({ profile, onSave }: { profile: Profile; onSave: (letters
         <div key={index} className="grid grid-cols-[1fr_90px] gap-2">
           <Field label="Recommender" value={letter.name} onChange={(name) => setLetters(replace(letters, index, { ...letter, name }))} />
           <Field
-            label="Score"
+            label="Score" min={0} max={100} step={1}
             value={letter.score ? String(letter.score) : ""}
             onChange={(value) => setLetters(replace(letters, index, { ...letter, score: Number(value) || 0 }))}
           />
@@ -631,7 +646,7 @@ function LettersEditor({ profile, onSave }: { profile: Profile; onSave: (letters
       <button type="button" onClick={() => setLetters([...letters, { name: "", how: "", impact: "", score: 0 }])} className="text-left text-[15px] font-extrabold text-[#8ea0ff]">
         Add recommender
       </button>
-      <ActionButton type="submit">Save</ActionButton>
+      {error && <p role="alert" className="text-red-300">{error}</p>}<ActionButton type="submit">Save</ActionButton>
     </form>
   );
 }
