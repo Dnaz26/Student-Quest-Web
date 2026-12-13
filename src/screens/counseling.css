@@ -242,3 +242,14 @@
 @media(max-width:767px){.counseling-header-actions .counseling-history-trigger,.counseling-header-actions .counseling-new-trigger{padding:0 10px}.counseling-header-actions span:not(.absolute){display:none}.counseling-launch{width:190px;height:200px}.counseling-launch img{height:175px;width:150px!important}.counseling-screen-empty .counseling-welcome{padding-top:16px}.counseling-screen-empty .counseling-composer{padding:14px;min-height:90px}.counseling-screen-empty .counseling-input{font-size:15px}.counseling-focus-actions{gap:8px}.counseling-focus-actions button{font-size:11px;padding:10px 12px}.counseling-resume{padding:16px}.counseling-screen-empty{min-height:0}}
 @media(prefers-reduced-motion:reduce){.counseling-launch,.counseling-launch-trail{animation:none}.counseling-launch-trail{display:none}.counseling-focus-actions button{transition:none}.counseling-focus-actions button:hover{transform:none}}
 
+
+.counseling-screen .counseling-header {justify-content:flex-end}
+.counseling-screen-empty .counseling-welcome {padding:clamp(12px,4vh,48px) 0 24px;gap:18px}
+.counseling-welcome .counseling-launch {width:clamp(135px,23vh,210px);height:auto;aspect-ratio:1}
+.counseling-launch img.sq-pose {width:100%!important;height:100%}
+.counseling-screen-empty .counseling-bottom {max-width:760px;container-type:inline-size}
+.counseling-screen-empty .counseling-composer {min-height:84px;padding:16px 18px}
+@container (max-width:660px){
+  .counseling-bottom .counseling-focus-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .counseling-focus-actions button {justify-content:center;white-space:normal}
+}

@@ -1,3 +1,4 @@
+import { QuestyPose } from "./QuestyPose";
 import { RankUpCelebration } from "./ScoreCelebration";
 import { scoreGain } from "@/lib/scoreCelebration";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -49,6 +50,17 @@ export function RankGallery({ profile, ovr, onClose, onImprove }: {
             <div className="rank-gallery__track" role="progressbar" aria-label={next ? `Progress toward ${label(next.name)}` : "Highest rank reached"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}><i style={{ width: `${progress}%` }} /></div>
           </div>
           <button type="button" className="rank-gallery__cta" onClick={onImprove}>Build your profile <ArrowRight size={17} /></button>
+        </section>
+
+        <section className="questy-lineup" aria-label="Questy rank outfits">
+          {RANK_TIERS.map(tier => (
+            <article key={tier.name} aria-current={tier.name === current.name || undefined}
+              style={{ "--finish": playerCardFinishFor(tier.min).light } as CSSProperties}>
+              <QuestyPose pose={tier.name} />
+              <strong>{label(tier.name)}</strong>
+              <small>{tier.name === current.name ? "You are here" : tier.min + " OVR"}</small>
+            </article>
+          ))}
         </section>
 
         <div className="rank-gallery__cards" aria-label="All five rank designs">

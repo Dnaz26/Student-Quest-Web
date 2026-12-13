@@ -1,3 +1,4 @@
+import { QuestyPose } from "@/components/QuestyPose";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUp, Bell, CalendarDays, Check, Compass, MessageCircle, PenLine, Plus, UserRound, X } from "lucide-react";
 import { Questy } from "@/components/ui";
@@ -326,7 +327,7 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
   return (
     <div className={cn("counseling-screen", empty && "counseling-screen-empty", chatsOpen && "counseling-screen-history-open")}>
       <header className="counseling-header">
-        <h1>Counseling</h1>
+        <h1 className="sr-only">Counseling</h1>
         <div className="counseling-header-actions">
         <button type="button" aria-label="Notifications" aria-expanded={notesOpen} onClick={() => { if (notesOpen) { setNotesOpen(false); return; } setNotes(readInbox()); setNotesOpen(true); setChatsOpen(false); markInboxRead(); setUnread(0); }} className="icon-btn relative">
           <Bell size={17} />
@@ -373,9 +374,8 @@ export function CounselingTab({ setTab }: { setTab: (tab: "questy" | "discover" 
       <div ref={threadRef} className="counseling-thread">
         {empty ? (
           <div className="counseling-welcome">
-            <span className="counseling-launch" aria-hidden="true"><span className="counseling-launch-halo"/><Questy size={210} bounce={false} /></span>
+            <span className="counseling-launch" aria-hidden="true"><span className="counseling-launch-halo"/><QuestyPose pose="counseling" className="" /></span>
             <h2>What’s your next move{firstName ? `, ${firstName}` : ""}?</h2>
-            <p>Let’s turn your college goals into a clear next step.</p>
           </div>
         ) : (
           <div className="counseling-conversation">

@@ -1,3 +1,4 @@
+import "./poses.css";
 import { MobileScoreGain, RankUpCelebration, SidebarScore, useScoreCelebration } from "@/components/ScoreCelebration";
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Home, Landmark, Minimize2, Star, Users } from "lucide-react";

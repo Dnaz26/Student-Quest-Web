@@ -1,3 +1,4 @@
+import { QuestyPose } from "@/components/QuestyPose";
 import { numberError, personNameError } from "@/lib/metricsValidation";
 import { celebrateSavedScore } from "@/lib/scoreCelebration";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -109,6 +110,10 @@ export function HomeTab({ setTab, onSheet, onOpenRanks }: { setTab: (tab: Tab) =
     <div className="sq-home" style={{ "--rank-banner-base": rankFinish.base, "--rank-banner-dark": rankFinish.dark, "--rank-banner-light": rankFinish.light } as CSSProperties}>
       <header className="sq-home__header">
         <h1>Welcome to StudentQuest.</h1>
+        <button type="button" className="sq-rank-questy" onClick={onOpenRanks} aria-label={`Explore ranks, currently ${rankLabel}`}>
+          <QuestyPose pose={tier.name} />
+          <span>{rankLabel}</span>
+        </button>
         <button type="button" aria-label="Settings" onClick={() => setSheet("settings")} className="sq-home__settings">
           <Settings size={25} strokeWidth={2.1} />
         </button>

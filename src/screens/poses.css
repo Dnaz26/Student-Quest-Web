@@ -1,0 +1,41 @@
+.sq-pose {width:clamp(46px,6vw,86px);height:clamp(56px,7vw,96px);object-fit:contain;flex:none;filter:drop-shadow(0 5px 12px #1683ff55)}
+@media(max-width:600px){
+  .sq-metrics-intro div.sq-pose {display:block;width:42px;height:58px}
+  .sq-metrics-intro:has(.sq-pose) {gap:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .sq-pose {animation:questy-arrive .48s cubic-bezier(.2,.85,.35,1.2)}
+  @keyframes questy-arrive {from{transform:translateY(8px) rotate(-6deg) scale(.9);opacity:0}}
+}
+.sq-map {display:block;margin:0 auto 4px;width:clamp(70px,10vw,104px);height:clamp(74px,12vh,112px)}
+.sq-rank-questy {
+  position:relative;flex:none;margin-left:auto;width:94px;height:142px;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--rank-banner-base) 52%,transparent),transparent);
+}
+.sq-rank-questy .sq-pose {width:100%;height:calc(100% - 18px);position:absolute;inset:0}
+
+.sq-rank-questy span {
+  position:absolute;bottom:0;left:50%;transform:translateX(-50%);padding:2px 12px;
+  font-size:12px;font-weight:800;border-radius:20px;color:white;
+  background:linear-gradient(var(--rank-banner-dark),#071936);border:1px solid var(--rank-banner-light);
+}
+@media(max-width:540px){
+  .sq-home .sq-home__header {gap:8px}
+  .sq-home .sq-home__header h1 {font-size:clamp(21px,6vw,30px)}
+  .sq-rank-questy {width:68px;height:106px}
+
+}
+
+div.sq-pose {pointer-events:none}
+.sq-metrics-intro div.sq-pose {margin-right:2px}
+.counseling-launch div.sq-pose {width:100%;height:100%;position:absolute;inset:0}
+.sq-rank-questy:hover .sq-pose {filter:drop-shadow(0 0 10px var(--rank-banner-base))}
+div.sq-pose {container-type:size;display:grid;place-items:center;grid-template-columns:100%;grid-template-rows:100%}
+
+.questy-lineup {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(3px,1vw,14px);margin:20px 0}
+.questy-lineup article {text-align:center;padding:12px 0;border:1px solid #9ac7ff30;border-radius:16px;background:linear-gradient(#ffffff08,#ffffff03)}
+.questy-lineup article[aria-current] {border-color:var(--finish);background:radial-gradient(ellipse at bottom,color-mix(in srgb,var(--finish) 24%,transparent),transparent 90%)}
+.questy-lineup .sq-pose {width:100%;height:clamp(78px,17vw,180px);margin-bottom:8px}
+.questy-lineup strong,.questy-lineup small {display:block;font-size:clamp(10px,1.6vw,16px);color:var(--finish)}
+.questy-lineup small {color:#d1e5ff;font-size:clamp(9px,1.4vw,13px)}
+@media(max-width:480px){.questy-lineup{grid-template-columns:repeat(3,minmax(0,1fr))}}

@@ -1,3 +1,4 @@
+import { QuestyPose } from "@/components/QuestyPose";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ChevronRight, Heart, Landmark, MapPin, Share2, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { ActionButton, EstimateNote } from "@/components/ui";
@@ -227,6 +228,7 @@ export function DiscoverTab() {
         <button type="button" aria-pressed={mode === "recommendation"} onClick={() => setMode("recommendation")} aria-label="Recommendation Mode" title="Recommendation Mode"><span aria-hidden="true">✨</span></button>
       </div>
         <div className="text-center">
+          <QuestyPose pose="discover" className="sq-map" />
           <h1 className="text-[clamp(30px,4vw,54px)] font-black tracking-[-0.045em]">Find Your Match</h1>
 
         </div>

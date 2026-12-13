@@ -276,7 +276,33 @@ export async function loadDiscoverCatalog(_signal?: AbortSignal): Promise<Catalo
     }
   } catch { /* Storage is optional. */ }
   // Share requests across remounts; cancelling one view must not cancel other consumers.
-  if (!catalogRequest) catalogRequest = (async () => {
+  if (!catalogRequest) {
+    catalogRequest = loadAvailableCatalog().finally(() => { catalogRequest = null; });
+  }
+  return catalogRequest;
+}
+
+async function loadAvailableCatalog(): Promise<CatalogCollege[]> {
+  // Give the live API a head start. Keep refreshing the full cache if it is slow.
+  const live = loadLiveCatalog();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 1500); });
+  const first = await Promise.race([live.catch(() => null), slow]);
+  clearTimeout(timer);
+  if (first) return first;
+  try {
+    const response = await fetch("/scorecard.json", { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error("Scorecard unavailable");
+    const raw = await response.json() as Record<string, unknown>[];
+    const rows = uniqueColleges(raw.map(row => catalogCollege(row, "")));
+    if (!rows.length) throw new Error("Empty Scorecard");
+    return discoverCatalogCache ??= rows;
+  } catch {
+    return live;
+  }
+}
+
+async function loadLiveCatalog(): Promise<CatalogCollege[]> {
     const pageSize = 250;
     const catalog: CatalogCollege[] = [];
     for (let offset = 0; ; offset += pageSize * 4) {
@@ -290,8 +316,7 @@ export async function loadDiscoverCatalog(_signal?: AbortSignal): Promise<Catalo
     discoverCatalogCache = rows;
     try { localStorage.setItem(CATALOG_STORAGE, JSON.stringify({ time: Date.now(), rows })); } catch { /* Quota/private mode. */ }
     return rows;
-  })().finally(() => { catalogRequest = null; });
-  return catalogRequest;
+
 }
 
 async function fetchCollegePage(offset: number, limit: number, signal?: AbortSignal): Promise<CatalogCollege[]> {

@@ -1,3 +1,4 @@
+import { QuestyPose } from "@/components/QuestyPose";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, Check, Plus, Search, Trash2, X } from "lucide-react";
@@ -105,6 +106,7 @@ export function DreamSchoolsTab({ onSheet }: { onSheet: (open: boolean) => void 
         <div>
           <div className="mb-5 flex items-center justify-between gap-3">
             <h1 className="text-[34px] font-black tracking-[-0.03em]">My Dream Schools</h1>
+            <QuestyPose pose="dream" className="ml-auto" />
             <button type="button" aria-label="Remove a dream school" onClick={() => setRemoveOpen(true)} className="grid h-11 w-11 place-items-center">
               <Trash2 size={22} />
             </button>
