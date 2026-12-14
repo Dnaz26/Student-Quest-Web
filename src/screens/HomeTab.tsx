@@ -1,4 +1,4 @@
-import { QuestyPose } from "@/components/QuestyPose";
+import { PortraitStudio, preparePhoto } from "@/components/PortraitStudio";
 import { numberError, personNameError } from "@/lib/metricsValidation";
 import { celebrateSavedScore } from "@/lib/scoreCelebration";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -85,7 +85,7 @@ export function HomeTab({ setTab, onSheet, onOpenRanks }: { setTab: (tab: Tab) =
   if (sheet !== "home") {
     return (
       <Subscreen title={titleFor(sheet)} onBack={() => setSheet("home")}>
-        {sheet === "edit" ? <EditProfile profile={profile} onSave={(patch) => { commit(patch); setSheet("home"); }} /> : null}
+        {sheet === "edit" ? <EditProfile profile={profile} onSave={async (patch) => { await saveHomeProfile({...profile,...patch}); update(patch); setSheet("home"); }} /> : null}
         {sheet === "major" ? <MajorSearch current={profile.major} onSave={(major) => { commit({ major }); setSheet("home"); }} /> : null}
         {sheet === "school" ? (
           <SchoolScreen
@@ -110,10 +110,6 @@ export function HomeTab({ setTab, onSheet, onOpenRanks }: { setTab: (tab: Tab) =
     <div className="sq-home" style={{ "--rank-banner-base": rankFinish.base, "--rank-banner-dark": rankFinish.dark, "--rank-banner-light": rankFinish.light } as CSSProperties}>
       <header className="sq-home__header">
         <h1>Welcome to StudentQuest.</h1>
-        <button type="button" className="sq-rank-questy" onClick={onOpenRanks} aria-label={`Explore ranks, currently ${rankLabel}`}>
-          <QuestyPose pose={tier.name} />
-          <span>{rankLabel}</span>
-        </button>
         <button type="button" aria-label="Settings" onClick={() => setSheet("settings")} className="sq-home__settings">
           <Settings size={25} strokeWidth={2.1} />
         </button>
@@ -257,7 +253,10 @@ function Subscreen({ title, onBack, children }: { title: string; onBack: () => v
   );
 }
 
-function EditProfile({ profile, onSave }: { profile: Profile; onSave: (patch: Partial<Profile>) => void }) {
+function EditProfile({ profile, onSave }: { profile: Profile; onSave: (patch: Partial<Profile>) => Promise<void> }) {
+  const finish = playerCardFinishFor(displayedScores(profile).overall);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
   const [firstName, setFirstName] = useState(profile.firstName || profile.name.split(" ")[0] || "");
   const [lastName, setLastName] = useState(profile.lastName || profile.name.split(" ").slice(1).join(" "));
   const [username, setUsername] = useState(profile.username);
@@ -266,35 +265,55 @@ function EditProfile({ profile, onSave }: { profile: Profile; onSave: (patch: Pa
   const [draftFrame, setDraftFrame] = useState<PhotoFrame>(frame);
   const [aspect, setAspect] = useState(1);
   const [adjusting, setAdjusting] = useState(false);
+  const previous = useRef<{photo:string;frame:PhotoFrame}|null>(null);
+  function cancelCrop() {
+    if (previous.current) {
+      setPhoto(previous.current.photo);
+      setFrame(previous.current.frame);
+      previous.current=null;
+    }
+    setAdjusting(false);
+  }
   const photoInput = useRef<HTMLInputElement>(null);
   const drag = useRef<{ pointerId: number; x: number; y: number; frame: PhotoFrame } | null>(null);
 
   useEffect(() => {
     if (!adjusting) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setAdjusting(false);
+      if (event.key === "Escape") cancelCrop();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [adjusting]);
 
-  function save(chosenFrame: PhotoFrame) {
+  async function save(chosenFrame: PhotoFrame) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
     const name = [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
-    onSave({ firstName: firstName.trim(), lastName: lastName.trim(), name, username: username.trim(), photo, photoFrame: chosenFrame });
+    try {
+      await onSave({ firstName: firstName.trim(), lastName: lastName.trim(), name, username: username.trim(), photo, photoFrame: chosenFrame });
+    } catch {
+      setError("Couldn’t save your profile. Check your connection and try again.");
+    } finally { setBusy(false); }
   }
 
-  function choosePhoto(file: File | undefined) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") return;
-      setPhoto(reader.result);
-      setFrame({ ...DEFAULT_PHOTO_FRAME });
-      setDraftFrame({ ...DEFAULT_PHOTO_FRAME });
-      setAspect(1);
-      setAdjusting(true);
-    };
-    reader.readAsDataURL(file);
+  function usePortrait(value:string) {
+    previous.current={photo,frame};
+    setPhoto(value);
+    setFrame({...DEFAULT_PHOTO_FRAME});
+    setDraftFrame({...DEFAULT_PHOTO_FRAME});
+    setAspect(1);
+    setAdjusting(true);
+    setError("");
+  }
+
+  async function choosePhoto(file: File | undefined) {
+    if (!file || busy) return;
+    setBusy(true);
+    try { usePortrait(await preparePhoto(file)); }
+    catch { setError("Choose a readable JPG, PNG or WebP up to 15 MB."); }
+    finally { setBusy(false); }
   }
 
   function changeZoom(zoom: number) {
@@ -303,7 +322,8 @@ function EditProfile({ profile, onSave }: { profile: Profile; onSave: (patch: Pa
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-4 sq-profile-form"
+      style={{"--photo-light":finish.light,"--photo-dark":finish.dark,"--photo-base":finish.base,"--photo-ink":finish.ink} as CSSProperties}
       onSubmit={(event) => {
         event.preventDefault();
         save(frame);
@@ -315,7 +335,7 @@ function EditProfile({ profile, onSave }: { profile: Profile; onSave: (patch: Pa
           <input
           ref={photoInput}
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp" disabled={busy}
           className="hidden"
           onChange={(event) => {
             choosePhoto(event.target.files?.[0]);
@@ -334,15 +354,19 @@ function EditProfile({ profile, onSave }: { profile: Profile; onSave: (patch: Pa
         if (!photo) { photoInput.current?.click(); return; }
         setDraftFrame(frame);
         setAdjusting(true);
-      }}>Adjust photo</button>
+      }} disabled={busy}>{photo?"Adjust photo":"Upload portrait"}</button>
+      <p className="text-center text-sm text-blue-200">Use a clear, front-facing headshot with your shoulders visible.</p>
+      {photo && <button type="button" disabled={busy} className="sq-edit-profile__adjust" onClick={()=>photoInput.current?.click()}>Replace photo</button>}
+      {photo && !adjusting && <PortraitStudio key={photo} photo={photo} apply={usePortrait}/>}
+      {error && <p role="alert">{error}</p>}
       <Field label="First name" value={firstName} onChange={setFirstName} />
       <Field label="Last name" value={lastName} onChange={setLastName} />
       <Field label="Username" value={username} onChange={setUsername} />
-      <ActionButton type="submit">Save Changes</ActionButton>
+      <ActionButton enabled={!busy} type="submit">{busy?"Working…":"Save Changes"}</ActionButton>
       {adjusting && photo ? (
-        <div className="sq-photo-crop__backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAdjusting(false); }}>
+        <div className="sq-photo-crop__backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) cancelCrop(); }}>
           <div className="sq-photo-crop" role="dialog" aria-modal="true" aria-labelledby="sq-photo-crop-title">
-            <button type="button" className="sq-photo-crop__close" aria-label="Close photo adjustment" onClick={() => setAdjusting(false)}><X size={25} /></button>
+            <button type="button" className="sq-photo-crop__close" aria-label="Close photo adjustment" onClick={cancelCrop}><X size={25} /></button>
             <h2 id="sq-photo-crop-title">Adjust photo</h2>
             <div
               className="sq-photo-crop__frame"
@@ -386,8 +410,8 @@ function EditProfile({ profile, onSave }: { profile: Profile; onSave: (patch: Pa
               <button type="button" aria-label="Rotate right" onClick={() => setDraftFrame((current) => boundPhotoFrame({ ...current, rotation: ((current.rotation || 0) + 90) % 360, x: 0, y: 0 }, aspect))}><RotateCw size={20} /> Right</button>
             </div>
             <div className="sq-photo-crop__actions">
-              <button type="button" onClick={() => setAdjusting(false)}>Cancel</button>
-              <ActionButton onClick={() => save(draftFrame)}>Save Changes</ActionButton>
+              <button type="button" onClick={cancelCrop}>Cancel</button>
+              <ActionButton onClick={() => {previous.current=null;setFrame(draftFrame);setAdjusting(false);}}>Apply crop</ActionButton>
             </div>
           </div>
         </div>

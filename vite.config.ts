@@ -1,3 +1,4 @@
+import portrait from "./api/portrait";
 import { collegeCatalogPage } from "./server/collegeCatalog";
 import path from "path";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -19,6 +20,7 @@ function readBody(req: IncomingMessage): Promise<string> {
 function questyApi(keys: { openai: string; deepseek: string; stripe: string; catalog: string }): Plugin {
   const handle = async (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => {
     const url = req.url?.split("?")[0];
+    if (url === "/api/portrait") return portrait(req,res,keys.openai,keys.catalog);
     if (url === "/api/colleges" && req.method === "GET") {
       try {
         const query = new URL(req.url ?? "/", "http://localhost").searchParams;

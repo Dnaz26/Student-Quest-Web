@@ -8,9 +8,9 @@ export function patchFor(profile: Profile, section: Section, id: string, draft: 
   if (section === "Academics") {
     const old = visibleClasses(profile);
     const base = old.find((course) => course.id === id);
-    const row: MetricClass = { id: base?.id || id, name: draft.name.trim(), grade: draft.grade, teacher: draft.teacher, rigor: draft.rigor as MetricClass["rigor"], kind: base?.kind || "Core", icon: base?.icon || "book", notes: base?.notes || "", complete: !!draft.grade, entries: draft.grade ? [...(base?.entries || []), { title: "Class grade", score: draft.grade, at: new Date().toISOString() }] : base?.entries || [] };
+    const row: MetricClass = { schoolYear: draft.schoolYear || base?.schoolYear, id: base?.id || id, name: draft.name.trim(), grade: draft.grade, teacher: draft.teacher, rigor: draft.rigor as MetricClass["rigor"], kind: base?.kind || "Core", icon: base?.icon || "book", notes: base?.notes || "", complete: !!draft.grade, entries: draft.grade ? [...(base?.entries || []), { title: "Class grade", score: draft.grade, at: new Date().toISOString() }] : base?.entries || [] };
     const classes = base ? old.map((course) => course.id === id ? row : course) : [...old, row];
-    return { metrics: { ...metrics, classes }, classes: classes.map((course) => ({ name: course.name, grade: course.grade, standing: course.rigor })) };
+    return { apCourseCount: Math.max(profile.apCourseCount, classes.filter(c => c.rigor === "AP").length), metrics: { ...metrics, classes }, classes: classes.map((course) => ({ name: course.name, grade: course.grade, standing: course.rigor })) };
   }
   if (section === "Testing") {
     const old = testRows(profile);

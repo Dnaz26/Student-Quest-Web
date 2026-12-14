@@ -619,3 +619,25 @@
 @media (max-width: 600px) { .sq-player { min-height: 570px; } .sq-player__inner { min-height: 560px; } .sq-metrics { min-height: 0; } .sq-metrics__row { grid-template-columns: 38px minmax(0,1fr) 47px; } .sq-metrics__brand { display: none; } }
 .sq-player__ribbon { display: grid; place-items: center; text-align: center; font-size: clamp(19px, 1.7vw, 25px); }
 .sq-player__username { white-space: normal; word-break: break-word; overflow: visible; line-height: 1.06; font-size: clamp(20px, 1.7vw, 28px); }
+
+.sq-profile-form {max-width:760px;margin-inline:auto}
+.sq-profile-form .sq-edit-profile__photo,.sq-profile-form .sq-photo-crop__frame {
+  background:linear-gradient(135deg,var(--photo-light),var(--photo-base) 48%,var(--photo-dark));
+  color:var(--photo-ink)
+}
+.sq-studio {background:#102956;border:1px solid #477ab5;border-radius:20px;padding:18px 22px}
+.sq-studio summary {cursor:pointer;font-weight:700}
+.sq-studio fieldset {margin-top:18px}
+.sq-studio p,.sq-studio legend {color:#c5dcff;font-size:14px;margin-top:12px}
+.sq-studio button {padding:9px 15px;margin:8px 7px 0 0;border:1px solid #5183bc;border-radius:12px}
+.sq-studio button[aria-pressed=true] {background:#1357d7;border-color:#79caff}
+.sq-studio img {width:min(100%,320px);border-radius:16px;margin:16px auto}
+.sq-home .sq-summary strong {overflow-wrap:anywhere;white-space:normal}
+@media(min-width:1091px){
+  .sq-home .sq-home__grid {grid-template-columns:minmax(0,34%) minmax(0,1fr)}
+  .sq-home .sq-metrics__row {grid-template-columns:34px minmax(112px,1fr) minmax(50px,1.3fr) 48px}
+}
+@media(max-width:1090px){
+  .sq-home .sq-home__grid {grid-template-columns:minmax(0,1fr)}
+  .sq-home .sq-player.sq-rank-card {width:min(100%,390px);justify-self:center}
+}

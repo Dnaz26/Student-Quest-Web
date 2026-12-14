@@ -54,3 +54,15 @@ describe("saving edited test records", () => {
     expect(patch.metrics?.tests).toHaveLength(2);
   });
 });
+
+it("keeps an AP class in progress and updates the same record when graded", () => {
+  const profile = {...initialProfile, classes: [], metrics: emptyMetrics()};
+  const draft = {name:"AP Biology", rigor:"AP", schoolYear:"Junior", grade:"", teacher:""};
+  expect(validateMetricsDraft("Academics","course",draft)).toBe("");
+  const saved = patchFor(profile,"Academics","bio",draft);
+  expect(saved.metrics?.classes[0]).toMatchObject({schoolYear:"Junior", complete:false, entries:[]});
+  const graded = patchFor({...profile,...saved},"Academics","bio",{...draft,grade:"A"});
+  expect(graded.metrics?.classes).toHaveLength(1);
+  expect(graded.metrics?.classes[0]).toMatchObject({complete:true,grade:"A",rigor:"AP"});
+  expect(graded.apCourseCount).toBe(1);
+});

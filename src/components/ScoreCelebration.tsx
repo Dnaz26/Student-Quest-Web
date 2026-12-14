@@ -1,3 +1,4 @@
+import { QuestyPose } from "./QuestyPose";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { ArrowRight, Check, X } from "lucide-react";
 import { nextTier, tierFor } from "@/lib/rank";
@@ -50,14 +51,15 @@ export function SidebarScore({ score, gain, onOpen }: { score: number; gain: Sco
   const next = nextTier(tier);
   const progress = next ? Math.min(100, ((score - tier.min) / (next.min - tier.min)) * 100) : 100;
   return <button type="button" onClick={onOpen} className={`side-card sq-sidebar-score ${gain ? "sq-sidebar-score--gain" : ""}`} aria-label={`${score} OVR, ${rankDisplayName(score)}. Explore ranks`}>
-    <span className="sq-sidebar-score__label">Your OVR <span>{rankDisplayName(score)}</span></span>
-    <span className="sq-sidebar-score__value"><strong aria-hidden="true">{count}</strong>{gain ? <b className="sq-score-plus">+{gain.delta} <Check size={13}/></b> : <ArrowRight size={18}/>}</span>
+    <QuestyPose pose={tier.name} className="sq-side-questy" />
+    <span className="sq-tier-name">{rankDisplayName(score)}</span>
+    <span className="sq-sidebar-score__value"><strong aria-hidden="true">{count} <small>OVR</small></strong>{gain ? <b className="sq-score-plus">+{gain.delta} <Check size={13}/></b> : null}</span>
     <span className="sq-sidebar-score__track"><i style={{ width: `${progress}%` }}/></span>
     <span className="sq-sidebar-score__caption">{gain ? "Your progress, reflected." : next ? `${next.min - score} OVR to ${rankDisplayName(next.min)}` : "Top rank unlocked"}</span>
   </button>;
 }
 
-function RankEmblem({ score }: { score: number }) {
+export function RankEmblem({ score }: { score: number }) {
   const id = useId().replace(/:/g, "");
   const tier = tierFor(score);
   const finish = playerCardFinishFor(score);

@@ -55,7 +55,7 @@ export function visibleClasses(profile: Profile): MetricClass[] {
       icon: "book",
       grade: slot.grade,
       teacher: "",
-      rigor: /ap|ib/i.test(`${slot.name} ${slot.standing}`) ? "AP" : /honor/i.test(`${slot.name} ${slot.standing}`) ? "Honors" : "Regular",
+      rigor: /\bAP\b/i.test(`${slot.name} ${slot.standing}`) ? "AP" : /honor/i.test(`${slot.name} ${slot.standing}`) ? "Honors" : "Regular",
       notes: "",
       complete: false,
       entries: slot.grade.trim() ? [{ title: "Class grade", score: slot.grade.trim(), at: "" }] : [],

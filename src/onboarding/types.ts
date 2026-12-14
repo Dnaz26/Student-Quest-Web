@@ -26,6 +26,7 @@ export type ClassSlot = {
 export type GradeEntry = { title: string; score: string; at: string };
 
 export type MetricClass = {
+  schoolYear?: string;
   id: string;
   name: string;
   kind: "Core" | "Elective";

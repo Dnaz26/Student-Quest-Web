@@ -223,7 +223,7 @@ export async function saveHomeProfile(profile: Profile): Promise<void> {
   if (!profile.signedIn) return;
   const { data } = await getSupabase().auth.getUser();
   const userId = data.user?.id;
-  if (!userId) return;
+  if (!userId) throw new Error("Sign in again to save your profile.");
   const scores = recomputeScores(profile);
   const { error } = await getSupabase().from("studentquest_tab_snapshots").upsert(
     {
