@@ -84,7 +84,7 @@ export function collegeLogo(domain: string): string {
 const VERIFIED_SCHOOL_LOGOS: Record<string, string> = {
   "princeton.edu": "/welcome/princeton.svg",
   "harvard.edu": "/welcome/harvard.svg",
-  "miami.edu": "https://commons.wikimedia.org/wiki/Special:FilePath/University_of_Miami_logo.svg",
+  "miami.edu": "/questy/schools/miami.png",
   "bethel.edu": "https://www.bethel.edu/marketing/images/logos/bethel-logo-horizontal-reverse-color.png",
   "uaccm.edu": "https://www.uaccm.edu/images/logo.png",
 };

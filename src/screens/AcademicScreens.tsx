@@ -22,7 +22,7 @@ const FEATURED_SCHOOLS = [
   { name: "Stanford University", domain: "stanford.edu", artwork: welcomeArtwork.stanford },
   { name: "Massachusetts Institute of Technology", domain: "mit.edu", artwork: welcomeArtwork.mit },
   { name: "University of Michigan-Ann Arbor", domain: "umich.edu", artwork: welcomeArtwork.michigan },
-  { name: "Princeton University", domain: "princeton.edu", artwork: welcomeArtwork.princeton },
+  { name: "University of Miami", domain: "miami.edu", artwork: "/questy/schools/miami.png" },
   { name: "University of California-Los Angeles", domain: "ucla.edu" },
   { name: "New York University", domain: "nyu.edu" },
   { name: "University of Pennsylvania", domain: "upenn.edu" },

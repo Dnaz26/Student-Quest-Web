@@ -1,9 +1,247 @@
-.questy-splash{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 46%,#202146 0%,#10132e 40%,#030818 100%);pointer-events:none;animation:questy-splash-reveal 1s ease-in both}
-.questy-splash-halo{position:absolute;width:min(65vw,530px);aspect-ratio:1;background:radial-gradient(ellipse,#6575ed40,#704ad61c 38%,transparent 68%);filter:blur(20px)}
-.questy-splash-rocket{position:relative;width:clamp(150px,22vw,280px);animation:questy-splash-flight 1s cubic-bezier(.5,0,.8,.35) both}
-.questy-splash-rocket img{position:relative;z-index:1;display:block;width:100%;height:auto;filter:drop-shadow(0 0 22px #6b82ff55)}
-.questy-splash-trail{position:absolute;top:79%;left:43%;width:14%;height:100%;transform-origin:top;background:linear-gradient(#e7faff,#3ba7ff99 25%,#285cf533 60%,transparent);filter:blur(9px);animation:questy-splash-engine 1s ease-in both}
-@keyframes questy-splash-flight{0%{transform:translateY(8px)}30%{transform:translateY(-5px)}45%{transform:translateY(3px)}58%{transform:translateY(0)}100%{transform:translateY(-115vh)}}
-@keyframes questy-splash-engine{0%,35%{opacity:.15;transform:scaleY(.1)}58%{opacity:1;transform:scaleY(.65)}100%{opacity:0;transform:scaleY(1.7)}}
-@keyframes questy-splash-reveal{0%,72%{opacity:1}100%{opacity:0}}
-@media(prefers-reduced-motion:reduce){.questy-splash{animation:questy-splash-static .45s ease-out both}.questy-splash-rocket{animation:none}.questy-splash-trail{display:none}@keyframes questy-splash-static{0%,65%{opacity:1}100%{opacity:0}}}
+.questy-splash {
+  --flight: 3.5s;
+  --ship: min(40vh, 410px, 66vw);
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  overflow: hidden;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 49%, #ad4afa 0%, #8b37d9 calc(var(--ship) * .21), #241253 calc(var(--ship) * .43), transparent calc(var(--ship) * .97)),
+    radial-gradient(ellipse, #100b40, #020324 75%, #01021b);
+}
+.questy-splash[data-ready=true] {animation: questy-reveal var(--flight) ease-in both}
+.questy-splash[data-demo=true] {
+
+  --loops: infinite;
+  animation: none;
+  pointer-events: auto;
+}
+.questy-splash::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/questy/starlight.svg") center / 490px auto repeat;
+
+  mask-image:radial-gradient(ellipse,transparent 5%,black 74%);
+  animation: star-pulse 1.8s ease-in-out infinite alternate;
+}
+.questy-splash-halo {
+  position: absolute;
+  top: 51%;
+  transform: translateY(-50%);
+  width: calc(var(--ship) * 1.6);
+  aspect-ratio: 1;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--launch-color) 16%, transparent), transparent 68%);
+}
+.questy-splash-rocket {
+  position: absolute;
+  top: calc(51% - var(--ship) / 2);
+  width: var(--ship);
+  animation: questy-flight var(--flight) var(--loops,1) both;
+}
+.questy-splash-rocket .questy-launch-pose {
+  position: relative;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  width: 100%;
+  height: var(--ship);
+  animation: none;
+  filter: drop-shadow(0 0 18px color-mix(in srgb,var(--launch-color) 48%,transparent));
+}
+.questy-splash-trail {
+  position: absolute;
+  top: 90%;
+  left: 39%;
+  width: 22%;
+  height: 100%;
+  transform-origin: top;
+  background: radial-gradient(ellipse at 50% 0%, white 3%, #c6dfff 14%, #588eff99 37%, transparent 69%);
+  filter: blur(3px);
+  animation: questy-engine var(--flight) ease-in var(--loops,1) both;
+}
+.questy-splash-trail::after {
+  content:"";position:absolute;inset:0 34%;
+  background:linear-gradient(white,#abdaff 35%,transparent);
+  border-radius:50%;box-shadow:0 0 18px #447dff;
+}
+.launch-dust {position:absolute;top:109%;left:50%}
+.launch-dust i {
+  position:absolute;width:.009em;height:.009em;border-radius:50%;
+  background:white;box-shadow:0 0 .023em #8aafff;
+  animation:dust-burst var(--flight) var(--delay) var(--loops,1) both;
+}
+.launch-dust i:nth-child(3n) {background:#c7aaff;width:.015em;height:.015em}
+@keyframes dust-burst {
+  0%,69% {opacity:0;transform:scale(.2);animation-timing-function:ease-out}
+  74% {opacity:1}
+  94%,100% {opacity:0;transform:translate(var(--drift),var(--lift)) scale(.45)}
+}
+.launch-close {
+  position:absolute;right:20px;top:20px;padding:10px 16px;
+  border:1px solid #ffffff66;border-radius:14px;color:white;background:#070e32aa;
+}
+@keyframes star-pulse {from{opacity:.56}to{opacity:1}}
+.dream-crown,.launch-clouds,.launch-message {
+  position:absolute;
+  width:145%;
+  left:-22.5%;
+}
+.dream-crown {
+  top:-43%;
+  display:flex;
+  justify-content:space-between;
+  animation:crown-out var(--flight) var(--loops,1) both;
+}
+.dream-crown svg {
+  position:absolute;width:100%;filter:drop-shadow(0 0 4px #497aff);
+}
+.dream-medal {
+  position:relative;
+  width:17.5%;
+  aspect-ratio:1;
+  translate:0 var(--rise);
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:linear-gradient(155deg,white,#b3cdff 15%,#695abe 44%,#fff 62%,#9497ff 85%,white);
+  box-shadow:0 0 .045em #817aff88,0 .012em .04em #030026;
+  animation:medal-in var(--flight) var(--loops,1) both;
+}
+.dream-medal::before {
+  content:"";position:absolute;inset:3%;border-radius:50%;
+  background:linear-gradient(160deg,#fff6,transparent 32%,#0005),var(--metal);
+  box-shadow:inset 0 0 .018em #fff;
+}
+.dream-medal img,.dream-medal b {position:absolute;width:69%;height:69%;object-fit:contain}
+.dream-medal b {display:grid;place-items:center;font-size:5.5%;color:white}
+.dream-medal:has(b) img {background:white;border-radius:50%;padding:5%;opacity:0}
+.dream-medal:has(b) img.loaded {opacity:1}
+.launch-message {
+  top:122%;color:white;text-align:center;font-size:11.8%;font-weight:700;
+  line-height:1.16;letter-spacing:-.045em;text-shadow:0 2px 8px #03032a;
+  animation:message-in var(--flight) var(--loops,1) both;
+}
+.launch-message span {color:#c9baff;font-size:1.09em;display:block;animation:message-in var(--flight) .14s var(--loops,1) both}
+.launch-clouds {
+  top:100%;height:16%;
+  background:radial-gradient(ellipse,white 0%,#829cff 5%,#4857ff66 19%,transparent 54%);
+  animation:plume var(--flight) var(--loops,1) both;
+}
+@keyframes medal-in {
+  0%,4% {opacity:0;transform:translateY(70%) scale(.15)}
+  18% {opacity:1;transform:scale(1.06)}
+  25%,100% {transform:scale(1)}
+}
+@keyframes crown-out {
+  0%,67% {opacity:1;transform:none}
+  77%,100% {opacity:0;transform:translateY(-32%) scale(.96)}
+}
+@keyframes message-in {
+  0%,12% {opacity:0;transform:translateY(18%)}
+  26%,78% {opacity:1;transform:none}
+  92%,100% {opacity:0}
+}
+@keyframes plume {
+  0% {opacity:0;transform:scale(.5)}
+  27%,62% {opacity:.8;transform:scale(.78,.55)}
+  73% {opacity:1;transform:scale(1.2,1.5)}
+  90%,100% {opacity:0;transform:scale(2.2,.3)}
+}
+.launch-stage {
+  position:absolute;top:51%;transform:translateY(-50%);
+  width:var(--ship);height:var(--ship);font-size:var(--ship);
+}
+.questy-splash-halo::after {
+  content:"";position:absolute;inset:21%;border-radius:50%;
+  border-top:1px solid #dfbaff99;box-shadow:0 -4px 22px #ce64ff77,inset 0 8px 25px #e56aff66;
+  mask-image:linear-gradient(black,transparent 82%);
+}
+.dream-medal:nth-child(2),.dream-medal:nth-child(6) {animation-delay:.18s}
+.dream-medal:nth-child(3),.dream-medal:nth-child(5) {animation-delay:.09s}
+@keyframes questy-flight {
+  0% {transform:translateY(6%)}
+  23% {transform:translateY(-2%)}
+  43% {transform:translateY(1%)}
+  60% {transform:translateY(-2%)}
+
+  72% {transform:translateY(4%);animation-timing-function:cubic-bezier(.55,.01,.73,.42)}
+  91%,100% {transform:translateY(-90vh)}
+}
+@keyframes questy-engine {
+  0% {opacity:0;transform:scaleY(.08)}
+  24%,62% {opacity:.78;transform:scale(.8,.24)}
+  72% {opacity:1;transform:scale(1.4,.36)}
+  81% {transform:scale(.85,.72)}
+  92%,100% {opacity:0;transform:scale(.5,1.35)}
+}
+@keyframes questy-reveal {0%,88%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce) {
+  .questy-splash::before,.questy-splash * {animation:none}
+  .questy-splash-trail,.launch-dust {display:none}
+  .questy-splash[data-ready=true][data-demo=false] {animation-duration:.55s}
+}
+.dream-medal img[alt="Duke University"] {filter:brightness(0) invert(1) drop-shadow(0 2px 3px #0008)}
+.dream-medal img[alt="UCLA"] {filter:brightness(0) invert(84%) sepia(90%) saturate(1800%) hue-rotate(354deg) drop-shadow(0 2px 2px #0008)}
+.launch-clouds {filter:blur(.008em);mask-image:linear-gradient(transparent,black 32%,black 57%,transparent 94%)}
+
+/* A light sweeps through the schools before ignition. */
+.crown-light {
+  stroke-dasharray: 18 105;
+  animation: crown-sweep var(--flight) var(--loops,1) both;
+}
+@keyframes crown-sweep {
+  0%,17% {stroke-dashoffset:20}
+  59%,100% {stroke-dashoffset:-102}
+}
+.dream-medal::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  background:linear-gradient(115deg,transparent 40%,#ffffff72 50%,transparent 60%) 100% 0 / 320% 100%;
+  animation:badge-glint var(--flight) var(--loops,1) both;
+}
+@keyframes badge-glint {
+  0%,31% {background-position:100% 0}
+  49%,100% {background-position:0 0}
+}
+.launch-ring {
+  position:absolute;
+  top:101%;
+  left:0;
+  width:100%;
+  height:14%;
+  border-radius:50%;
+  border:1px solid #dbedff;
+  box-shadow:0 0 .035em #82abff,inset 0 0 .04em #915eff;
+  animation:ignition-ring var(--flight) var(--loops,1) both;
+}
+@keyframes ignition-ring {
+  0%,67% {opacity:0;transform:scale(.08)}
+  72% {opacity:.95}
+  86%,100% {opacity:0;transform:scale(2.1)}
+}
+.launch-speed {position:absolute;inset:0;left:50%;width:100%}
+.launch-speed i {
+  position:absolute;
+  width:1px;
+  height:26%;
+  background:linear-gradient(transparent,#b1bcff 90%,white);
+  box-shadow:0 0 .018em #807aff;
+  animation:launch-streak var(--flight) ease-in var(--loops,1) both;
+}
+@keyframes launch-streak {
+  0%,72% {opacity:0;transform:translateY(-25vh) scaleY(.08)}
+  81% {opacity:.68}
+  94%,100% {opacity:0;transform:translateY(98vh) scaleY(3)}
+}
+@media(prefers-reduced-motion:reduce) {
+  .launch-speed,.launch-ring,.crown-light,.dream-medal::after {display:none}
+}
+.dream-medal[data-school="princeton.edu"]::before {
+  background:white;
+  box-shadow:none;
+}

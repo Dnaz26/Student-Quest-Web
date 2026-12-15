@@ -18,7 +18,7 @@ const schools = [
   { name: "Michigan", domain: "umich.edu" },
   { name: "Stanford", domain: "stanford.edu" },
   { name: "MIT", domain: "mit.edu" },
-  { name: "Princeton", domain: "princeton.edu" },
+  { name: "University of Miami", domain: "miami.edu" },
 ];
 const noop = () => {};
 
@@ -34,7 +34,7 @@ export function WelcomeScreen() {
         <div className="sq-welcome__orbit" aria-hidden="true" />
         {schools.map((school, index) => (
           <div className={`sq-welcome__school sq-welcome__school--${index}`} key={school.name} title={school.name}>
-            <img className={school.name === "MIT" ? "sq-welcome__mit" : undefined} src={art[school.name.toLowerCase() as keyof typeof art]} alt={school.name === "Florida" ? "Florida Gators" : school.name} />
+            <img className={school.name === "MIT" ? "sq-welcome__mit" : undefined} src={school.domain === "miami.edu" ? "/questy/schools/miami.png" : art[school.name.toLowerCase() as keyof typeof art]} alt={school.name === "Florida" ? "Florida Gators" : school.name} />
           </div>
         ))}
         <div className="sq-welcome__cards">

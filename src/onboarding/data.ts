@@ -226,7 +226,7 @@ export const DREAM_SCHOOLS = [
   "Stanford",
   "MIT",
   "Yale",
-  "Princeton",
+  "University of Miami",
   "Columbia",
   "University of Pennsylvania",
   "Brown",

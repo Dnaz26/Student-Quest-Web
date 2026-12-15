@@ -1,3 +1,4 @@
+import { QuestySplash } from "@/components/QuestySplash";
 import { useEffect, useRef, useState } from "react";
 import { armReminders } from "@/lib/reminders";
 import { ActivityDetailScreen, ActivitiesScreen, ActivityLinesScreen, FinaleScreen, ImprovementScreen } from "@/screens/ActivityScreens";
@@ -97,6 +98,7 @@ export default function App() {
 
   let content = (
     <OnboardingProvider>
+      <QuestySplash />
       <AccountRestore />
       <Flow />
       <Paywall />
