@@ -115,10 +115,7 @@
   background:linear-gradient(160deg,#fff6,transparent 32%,#0005),var(--metal);
   box-shadow:inset 0 0 .018em #fff;
 }
-.dream-medal img,.dream-medal b {position:absolute;width:69%;height:69%;object-fit:contain}
-.dream-medal b {display:grid;place-items:center;font-size:5.5%;color:white}
-.dream-medal:has(b) img {background:white;border-radius:50%;padding:5%;opacity:0}
-.dream-medal:has(b) img.loaded {opacity:1}
+.dream-medal img {position:absolute;width:69%;height:69%;object-fit:contain}
 .launch-message {
   top:122%;color:white;text-align:center;font-size:11.8%;font-weight:700;
   line-height:1.16;letter-spacing:-.045em;text-shadow:0 2px 8px #03032a;
