@@ -5,7 +5,7 @@ import { admissionChance } from "./admission";
 import { lookupCatalogCollege } from "./collegeSearch";
 import { getSupabase } from "./supabase";
 
-export const DREAM_SCHOOL_LIMIT = 10;
+export const DREAM_SCHOOL_LIMIT = 5;
 
 export function chanceColor(percent: number): string {
   if (percent >= 76) return "text-[#34d399]";
@@ -33,12 +33,26 @@ function payloadOf(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
-export async function saveDreamSchools(profile: Profile): Promise<void> {
+// Preserve click order even when the preceding snapshot is still in flight.
+let pendingWrite = Promise.resolve();
+export function saveDreamSchools(profile: Profile): Promise<void> {
+  if (!profile.signedIn) return Promise.resolve();
+  const session = getSupabase().auth.getSession().then(result => result.data.session?.user.id, () => undefined);
+  const write = pendingWrite.then(async () => {
+    const expected = await session;
+    if (!expected) throw Error("session");
+    await writeSchools(profile, expected);
+  });
+  pendingWrite = write.catch(() => undefined);
+  return write;
+}
+
+async function writeSchools(profile: Profile, expected: string): Promise<void> {
   if (!profile.signedIn) return;
   const { data } = await getSupabase().auth.getUser();
   const userId = data.user?.id;
-  if (!userId) return;
-  const schools = profile.dreamSchoolRecords.slice(0, DREAM_SCHOOL_LIMIT);
+  if (!userId || expected !== userId) throw Error("session");
+  const schools = profile.dreamSchoolRecords;
   const selected = schools.find((school) => school.id === profile.selectedDreamSchoolId) ?? schools[0];
   const first = schools[0];
   const benchmark = satActBenchmark(first);
@@ -46,7 +60,9 @@ export async function saveDreamSchools(profile: Profile): Promise<void> {
     .from("studentquest_tab_snapshots")
     .select("payload")
     .eq("snapshot_key", "target")
+    .eq("user_id", userId)
     .maybeSingle();
+  if (existing.error) throw Error("target");
   const previous = payloadOf(existing.data?.payload);
   const { error } = await getSupabase().from("studentquest_tab_snapshots").upsert(
     {
@@ -100,8 +116,8 @@ export function useDreamSchoolSync() {
 
   useEffect(() => {
     const profile = profileRef.current;
-    const names = profile.dreamSchools.filter((name) => name.trim() && name !== "Undecided").slice(0, DREAM_SCHOOL_LIMIT);
-    const current = profile.dreamSchoolRecords.slice(0, DREAM_SCHOOL_LIMIT);
+    const names = profile.dreamSchools.filter((name) => name.trim() && name !== "Undecided");
+    const current = profile.dreamSchoolRecords;
     const source =
       current.length > 0
         ? current
@@ -127,6 +143,7 @@ export function useDreamSchoolSync() {
       }),
     ).then((next) => {
       if (cancel || sameRecords(current, next)) return;
+      const profile = profileRef.current;
       const selected = next.some((school) => school.id === profile.selectedDreamSchoolId) ? profile.selectedDreamSchoolId : (next[0]?.id ?? null);
       const filled: Profile = {
         ...profile,

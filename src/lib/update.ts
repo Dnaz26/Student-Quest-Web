@@ -14,6 +14,7 @@ export function metricsOf(profile: Profile): MetricsLog {
   const raw = profile.metrics;
   if (!raw || typeof raw !== "object") return emptyMetrics();
   return {
+    details: raw.details ?? {},
     classes: Array.isArray(raw.classes) ? raw.classes : [],
     tests: Array.isArray(raw.tests) ? raw.tests : [],
     activities: Array.isArray(raw.activities) ? raw.activities : [],
@@ -110,7 +111,7 @@ function numberIn(value: string, low: number, high: number): boolean {
 
 export function superscore(profile: Profile, test: "SAT" | "ACT"): number | null {
   const logged = metricsOf(profile)
-    .tests.filter((row) => row.test === test)
+    .tests.filter((row) => !row.practice && row.test === test)
     .map((row) => row.score);
   const base = test === "SAT" ? profile.sat : profile.act;
   const onboard = numberIn(base, test === "SAT" ? 400 : 1, test === "SAT" ? 1600 : 36) ? Number(base) : null;
@@ -126,7 +127,7 @@ export function testFill(profile: Profile): number {
 }
 
 export function testRows(profile: Profile): { id: string; test: "SAT" | "ACT"; score: number }[] {
-  const logged = metricsOf(profile).tests;
+  const logged = metricsOf(profile).tests.filter(t=>!t.practice);
   const extras: { id: string; test: "SAT" | "ACT"; score: number }[] = [];
   if (numberIn(profile.sat, 400, 1600) && !logged.some((row) => row.test === "SAT" && row.score === Number(profile.sat))) {
     extras.push({ id: "onboard-sat", test: "SAT", score: Number(profile.sat) });

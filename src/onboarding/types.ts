@@ -39,7 +39,7 @@ export type MetricClass = {
   entries: GradeEntry[];
 };
 
-export type MetricTest = { id: string; test: "SAT" | "ACT"; score: number };
+export type MetricTest = { practice?: boolean; id: string; test: "SAT" | "ACT"; score: number };
 
 export type MetricActivity = {
   id: string;
@@ -59,6 +59,7 @@ export type MetricEssay = { id: string; title: string; body: string; ratings: nu
 export type MetricRecommender = { id: string; name: string; did: string; relationship: string; status: string };
 
 export type MetricsLog = {
+  details?: Record<string, Record<string,string>>;
   classes: MetricClass[];
   tests: MetricTest[];
   activities: MetricActivity[];

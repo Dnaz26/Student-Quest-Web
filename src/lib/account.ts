@@ -8,6 +8,8 @@ import { getSupabase } from "./supabase";
 export type AccountView = {
   scoringInputs?: Partial<Profile>;
   metrics?: Profile["metrics"];
+  favorites?: string[];
+  earlyDecisionSchoolId?: string;
   finished: boolean;
   username: string;
   major: string;
@@ -81,11 +83,10 @@ function dreamSchoolRecords(target: Record<string, unknown>, onboardingDream: st
       acceptancePercent: rate != null && rate < 0 ? null : rate,
       averageSat: sat != null && sat > 0 ? Math.round(sat) : null,
     });
-    if (records.length === 3) break;
   }
   const primary = text(target.primary_school_name);
   if (records.length === 0 && primary) records.push({ id: text(target.primary_school_id) || primary, name: primary, domain: null, acceptancePercent: null, averageSat: null });
-  if (records.length === 0 && onboardingDream && onboardingDream !== "Undecided") {
+  if (!Array.isArray(target.schools) && records.length === 0 && onboardingDream && onboardingDream !== "Undecided") {
     records.push({ id: onboardingDream, name: onboardingDream, domain: null, acceptancePercent: null, averageSat: null });
   }
   return records;
@@ -101,7 +102,7 @@ export async function loadAccount(): Promise<AccountView> {
   const { data, error } = await getSupabase()
     .from("studentquest_tab_snapshots")
     .select("snapshot_key, payload")
-    .in("snapshot_key", ["onboarding", "home", "target", "update"]);
+    .in("snapshot_key", ["onboarding", "home", "target", "update", "discover"]);
   if (error) throw new Error("snapshots");
 
   const rows = (data ?? []) as { snapshot_key: string; payload: unknown }[];
@@ -115,6 +116,8 @@ export async function loadAccount(): Promise<AccountView> {
   const stripeCycle = text(billing?.plan);
   const records = dreamSchoolRecords(target, text(onboarding.dream_school));
   const selected = text(target.selected_school_id);
+  const favorites = payloadOf(rows.find(row => row.snapshot_key === "discover")?.payload).favorites;
+  const early = text(target.target_early_decision_school_id);
   const ends = timeValue(home.premium_access_ends_at);
   const renewalCancelled = home.premium_renewal_cancelled === true;
   const promoWolves = text(home.promo_redeemed).toLowerCase() === "wolves";
@@ -146,6 +149,8 @@ export async function loadAccount(): Promise<AccountView> {
     },
     dreamSchools: records.map((school) => school.name),
     dreamSchoolRecords: records,
+    favorites: Array.isArray(favorites) ? favorites.filter((v): v is string => typeof v === "string") : records.map(s => s.name),
+    earlyDecisionSchoolId: target.target_applying_early_decision && records.some(s => s.id === early) ? early : "",
     selectedDreamSchoolId: records.some((school) => school.id === selected) ? selected : (records[0]?.id ?? null),
     fullName: text(home.full_name),
     highSchool: text(home.high_school),
@@ -204,6 +209,9 @@ export function profileFromAccount(account: AccountView): Partial<Profile> {
     dreamSchools: account.dreamSchools,
     dreamSchoolRecords: account.dreamSchoolRecords,
     selectedDreamSchoolId: account.selectedDreamSchoolId,
+    favorites: account.favorites ?? account.dreamSchools,
+    earlyDecisionSchoolId: account.earlyDecisionSchoolId ?? "",
+    applyingEarlyDecision: !!account.earlyDecisionSchoolId,
     ...scoringInputs({ ...initialProfile, grade: account.grade || null, sat: account.sat, act: account.act, gpaUnweighted: account.gpaUnweighted, gpaWeighted: account.gpaWeighted, ...account.scoringInputs }),
     ...(account.metrics ? { metrics: account.metrics } : {}),
   };

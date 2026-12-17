@@ -159,7 +159,7 @@ export function SiteScreen() {
         className={cn(
           "mx-auto w-full px-5 pt-8 md:pr-8",
           focusMode ? "md:pl-[76px] md:max-w-none" : "md:pl-[292px]",
-          !focusMode && (tab === "home" || tab === "update" ? "md:max-w-[1720px]" : tab === "dream" ? "md:max-w-[1100px]" : "md:max-w-[1440px]"),
+          !focusMode && (tab === "home" || tab === "update" ? "md:max-w-[1720px]" : tab === "dream" ? "md:max-w-[1720px]" : "md:max-w-[1440px]"),
           sheetOpen ? "pb-10" : "pb-36 md:pb-12",
         )}
       >

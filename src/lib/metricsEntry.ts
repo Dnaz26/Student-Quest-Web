@@ -8,23 +8,23 @@ export function patchFor(profile: Profile, section: Section, id: string, draft: 
   if (section === "Academics") {
     const old = visibleClasses(profile);
     const base = old.find((course) => course.id === id);
-    const row: MetricClass = { schoolYear: draft.schoolYear || base?.schoolYear, id: base?.id || id, name: draft.name.trim(), grade: draft.grade, teacher: draft.teacher, rigor: draft.rigor as MetricClass["rigor"], kind: base?.kind || "Core", icon: base?.icon || "book", notes: base?.notes || "", complete: !!draft.grade, entries: draft.grade ? [...(base?.entries || []), { title: "Class grade", score: draft.grade, at: new Date().toISOString() }] : base?.entries || [] };
+    const row: MetricClass = { schoolYear: draft.schoolYear || base?.schoolYear, id: base?.id || id, name: draft.name.trim(), grade: draft.grade, teacher: draft.teacher, rigor: draft.rigor as MetricClass["rigor"], kind: base?.kind || "Core", icon: base?.icon || "book", notes: base?.notes || "", complete: !!draft.grade, entries: draft.grade && draft.grade !== base?.grade ? [...(base?.entries || []), { title: "Class grade", score: draft.grade, at: new Date().toISOString() }] : base?.entries || [] };
     const classes = base ? old.map((course) => course.id === id ? row : course) : [...old, row];
     return { apCourseCount: Math.max(profile.apCourseCount, classes.filter(c => c.rigor === "AP").length), metrics: { ...metrics, classes }, classes: classes.map((course) => ({ name: course.name, grade: course.grade, standing: course.rigor })) };
   }
   if (section === "Testing") {
-    const old = testRows(profile);
+    const old = [...testRows(profile),...metrics.tests.filter(t=>t.practice)];
     const test = draft.test as "SAT" | "ACT";
     const score = Number(draft.score);
-    const row = { id, test, score };
+    const row = { id, test, score, ...(draft.source==="Practice"?{practice:true}:{}) };
     const tests = old.some((item) => item.id === id) ? old.map((item) => item.id === id ? row : item) : [...old, row];
-    const best = (kind: "SAT" | "ACT") => { const values = tests.filter(item => item.test === kind).map(item => item.score); return values.length ? String(Math.max(...values)) : ""; };
+    const best = (kind: "SAT" | "ACT") => { const values = tests.filter(item => !("practice" in item && item.practice) && item.test === kind).map(item => item.score); return values.length ? String(Math.max(...values)) : ""; };
     return { metrics: { ...metrics, tests }, sat: best("SAT"), act: best("ACT") };
   }
   if (section === "Activities") {
     const old = visibleActivities(profile);
     const base = old.find((item) => item.id === id);
-    const row: MetricActivity = { id: base?.id || id, title: draft.title.trim(), role: draft.role, category: base?.category || "Activity", hours: draft.hours, year: draft.year, what: draft.what.trim(), impact: draft.impact, duration: base?.duration || "", photo: base?.photo || false };
+    const row: MetricActivity = { id: base?.id || id, title: draft.title.trim(), role: draft.role, category: draft.category || base?.category || "Activity", hours: draft.hours, year: draft.year, what: draft.what.trim(), impact: draft.impact, duration: draft.duration || base?.duration || "", photo: base?.photo || false };
     const activities = base ? old.map((item) => item.id === id ? row : item) : [...old, row];
     return { metrics: { ...metrics, activities }, activityCards: activities.map((item) => ({ name: item.title, role: item.role || "Member", impact: item.impact, duration: item.duration, unit: "years" as const })) };
   }
