@@ -116,6 +116,30 @@ export function prompts(section: Section, id: string, d: Draft): Prompt[][] {
         ]),
         f('teacher', 'Teacher (optional)', 'Who taught this course?', undefined, 'text', true),
       ],
+      ...(d.rigor === 'AP'
+        ? [
+            [
+              f(
+                'exam',
+                'AP exam',
+                'What is the exam status for ' + (d.name || 'this course') + '?',
+                ['Score received', 'Scheduled', 'Awaiting score', 'Not taking']
+              ),
+            ],
+            ...(d.exam === 'Score received'
+              ? [
+                  [
+                    f(
+                      'examScore',
+                      'AP exam score',
+                      'What score did you earn on the ' + d.name + ' exam?',
+                      ['1', '2', '3', '4', '5']
+                    ),
+                  ],
+                ]
+              : []),
+          ]
+        : []),
     ];
   if (section === 'Testing')
     return [
@@ -273,6 +297,10 @@ export function detailKey(section: Section, id: string) {
 }
 export function extra(p: Profile, s: Section, id: string): Draft {
   const details = metricsOf(p).details?.[detailKey(s, id)] ?? {};
+  if (s === 'Academics' && id !== 'gpa') {
+    const course = visibleClasses(p).find(c => c.id === id);
+    if (course?.rigor === 'AP') return { ...details, ...examFields(p, course.name) };
+  }
   if (id !== 'gpa') return s === 'Testing' ? { source: 'Official', ...details } : { ...details };
   const classes = visibleClasses(p);
   const count = (n: number, key: string, level?: string) => {
@@ -294,7 +322,20 @@ export function extra(p: Profile, s: Section, id: string): Draft {
     dual: count(p.dualCourseCount, 'dual'),
   };
 }
+export function examFields(p: Profile, name: string): Draft {
+  const e = p.apTests.find(t => t.name === name);
+  if (!e) return {};
+  if (e.score) return { exam: 'Score received', examScore: e.score };
+  return { exam: e.status === 'taking' ? 'Scheduled' : 'Awaiting score' };
+}
 export function issueFor(s: Section, id: string, d: Draft) {
+  if (
+    s === 'Academics' &&
+    d.rigor === 'AP' &&
+    d.exam === 'Score received' &&
+    !/^[1-5]$/.test(d.examScore || '')
+  )
+    return 'Select an AP exam score from 1 to 5.';
   if (s === 'Testing' && d.test === 'SAT') {
     for (const k of ['reading', 'math'])
       if (d[k]) {
@@ -385,5 +426,60 @@ export function buildPatch(p: Profile, s: Section, id: string, d: Draft) {
       p.honorsCourseCount,
       metrics.classes.filter(c => c.rigor === 'Honors').length
     );
+  if (s === 'Academics' && d.rigor === 'AP' && d.exam) {
+    const exams = p.apTests.filter(e => e.name !== d.name);
+    if (d.exam !== 'Not taking')
+      exams.push({
+        name: d.name,
+        score: d.exam === 'Score received' ? d.examScore : '',
+        status:
+          d.exam === 'Score received' ? 'completed' : d.exam === 'Scheduled' ? 'taking' : 'pending',
+      });
+    patch.apTests = exams;
+  }
   return patch;
+}
+
+// Group by field key so conditional questions stay with their parent.
+const topics: Record<Section, [string, string[]][]> = {
+  Academics: [
+    ['GPA & grading scale', ['gpa', 'weight', 'weighted', 'weightedScale']],
+    ['Course load', ['ap', 'honors', 'ib', 'dual']],
+    ['Grades & class rank', ['trend', 'rank']],
+    ['Academic honors', ['awards']],
+    ['Course details', ['rigor', 'name']],
+    ['Year & grade', ['schoolYear', 'grade', 'teacher']],
+    ['AP exam', ['exam', 'examScore']],
+  ],
+  Testing: [
+    ['Test details', ['test', 'source', 'date']],
+    ['Scores & goals', ['score', 'goal', 'reading', 'math']],
+    ['Practice plan', ['plan', 'next', 'study', 'focus']],
+  ],
+  Activities: [
+    ['Activity & role', ['title', 'category', 'role']],
+    ['Time commitment', ['year', 'hours', 'weeks', 'duration']],
+    ['Contribution & impact', ['what', 'impact']],
+  ],
+  Essays: [
+    ['Essay details', ['title', 'application', 'topic']],
+    ['Writing', ['stage', 'body']],
+    ['Feedback & deadlines', ['reviewer', 'deadline']],
+  ],
+  'Rec Letters': [
+    ['Recommender', ['name', 'relationship']],
+    ['Experience together', ['course', 'years', 'did']],
+    ['Request & deadlines', ['status', 'due', 'materials', 'follow']],
+  ],
+};
+export function guideTopics(section: Section, id: string, d: Draft) {
+  const fields = prompts(section, id, d).flat();
+  return topics[section]
+    .map(([title, keys]) => {
+      const questions = fields.filter(f => keys.includes(f.key));
+      const needed = questions.filter(f => !f.optional);
+      const remaining = needed.filter(f => !d[f.key]?.trim());
+      return { title, questions, remaining, total: needed.length };
+    })
+    .filter(t => t.questions.length);
 }

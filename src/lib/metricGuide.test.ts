@@ -72,3 +72,41 @@ it('distinguishes unanswered course counts from confirmed zeros', () => {
   expect(extra(p, 'Academics', 'gpa').ap).toBe('0');
   expect(extra(p, 'Academics', 'gpa').ib).toBe('');
 });
+it('keeps class grades separate from AP results and allows edits', () => {
+  const course = {
+    name: 'AP Biology',
+    rigor: 'AP',
+    teacher: '',
+    schoolYear: 'Junior',
+    grade: 'A',
+    exam: 'Score received',
+    examScore: '4',
+  };
+  const p = { ...initialProfile, ...buildPatch(initialProfile, 'Academics', 'bio', course) };
+  expect(p.apTests[0].score).toBe('4');
+  expect(p.metrics.classes[0].grade).toBe('A');
+  const changed = buildPatch(p, 'Academics', 'bio', { ...course, examScore: '5' });
+  expect(changed.apTests?.map(e => e.score)).toEqual(['5']);
+  expect(issueFor('Academics', 'bio', { ...course, examScore: '6' })).toBeTruthy();
+});
+
+import { guideTopics } from './metricGuide';
+it('places each question in exactly one section, including conditional follow-ups', () => {
+  for (const [section, id, d] of [
+    ['Academics', 'gpa', { weight: 'Yes' }],
+    ['Academics', 'bio', { rigor: 'AP', exam: 'Score received' }],
+    ['Testing', 't', { test: 'SAT', plan: 'Retake this exam' }],
+    ['Activities', 'a', {}],
+    ['Essays', 'e', {}],
+    ['Rec Letters', 'r', { status: 'Requested' }],
+  ] as const) {
+    const groups = guideTopics(section, id, d);
+    expect(groups.flatMap(t => t.questions.map(q => q.key)).sort()).toEqual(
+      prompts(section, id, d)
+        .flat()
+        .map(q => q.key)
+        .sort()
+    );
+    expect(groups.flatMap(t => t.remaining).every(q => !q.optional)).toBe(true);
+  }
+});

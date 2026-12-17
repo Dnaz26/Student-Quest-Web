@@ -394,3 +394,426 @@
 .mq .mq-answers button {
   padding: 10px 12px;
 }
+.mq-grid {
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(10px, 1.6cqw, 24px);
+}
+.mq aside {
+  position: sticky;
+  top: 12px;
+  min-height: 430px;
+  scroll-margin-top: 10px;
+}
+.mq .mq-intro {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #99aafa44;
+}
+.mq .mq-intro img {
+  width: 22%;
+  height: clamp(75px, 8cqw, 104px);
+}
+.mq-intro p {
+  overflow-wrap: anywhere;
+  color: #bdcfff;
+  font-size: 15px;
+}
+.mq-actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.mq-actions button {
+  flex: 1;
+  white-space: nowrap;
+}
+.mq-list,
+.mq-picker {
+  display: grid;
+  gap: 8px;
+  max-height: 58vh;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #4374c7 transparent;
+  padding: 2px;
+}
+.mq-entry {
+  border: 1px solid #3157a0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #06193f88;
+  min-width: 0;
+}
+.mq .mq-entry-title,
+.mq .mq-line,
+.mq-picker button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+.mq-entry-title small {
+  color: #bcd6ff;
+  display: block;
+  font-weight: 500;
+}
+.mq .mq-line {
+  background: transparent;
+  border-top: 1px solid #4163b344;
+  font-weight: 500;
+  font-size: clamp(13px, 1.26cqw, 17px);
+}
+.mq-line svg {
+  width: 17px;
+  height: 17px;
+  color: #7892c7;
+}
+.mq-line .lucide-circle-check {
+  color: #54eac0;
+}
+.mq-line b {
+  margin-left: auto;
+  max-width: 39%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #adcdff;
+  font-size: 0.92em;
+}
+.mq .mq-line[aria-current],
+.mq .mq-line:hover {
+  background: #1452c16b;
+  box-shadow: inset 3px 0 #53dfff;
+}
+.mq .mq-bubble,
+.mq-reply {
+  background: linear-gradient(130deg, #22468e, #1d306a);
+  border: 1px solid #527cd392;
+  padding: 15px 18px;
+  border-radius: 5px 19px 19px;
+  align-self: flex-start;
+  line-height: 1.45;
+  font-size: clamp(16px, 1.55cqw, 20px);
+  overflow-wrap: anywhere;
+}
+.mq-reply {
+  align-self: flex-end;
+  border-radius: 16px 16px 5px;
+  background: #4732a8;
+  padding: 8px 14px;
+  font-size: 15px;
+  max-width: 90%;
+}
+.mq-reply small {
+  display: block;
+  color: #dddaff;
+}
+.mq-reply span {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.mq .mq-picker {
+  max-height: 34vh;
+}
+.mq-picker button {
+  border-radius: 10px;
+}
+.mq-picker button[aria-pressed='true'] {
+  background: #09544e;
+  color: #a0ffde;
+}
+.mq .mq-picker input {
+  width: auto;
+}
+.mq .mq-next {
+  margin-top: 6px;
+}
+.mq .mq-controls {
+  font-size: 14px;
+}
+@container (max-width:850px) {
+  .mq .mq-top > span {
+    display: none;
+  }
+  .mq .mq-actions button {
+    padding: 9px 4px;
+    font-size: 12px;
+  }
+  .mq .mq-top p {
+    font-size: 13px;
+  }
+  .mq .mq-line {
+    padding: 10px 8px;
+  }
+  .mq .mq-controls button {
+    font-size: 12px;
+  }
+  .mq .mq-controls {
+    gap: 3px;
+  }
+  .mq aside .mq-next {
+    font-size: 15px;
+  }
+  .mq .mq-progress p {
+    font-size: 13px;
+  }
+}
+@container (max-width:555px) {
+  .mq-grid {
+    grid-template-columns: 100%;
+  }
+  .mq aside {
+    position: static;
+    order: -1;
+    min-height: 0;
+  }
+  .mq-list {
+    max-height: none;
+  }
+}
+.mq-line b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.mq .mq-next:disabled {
+  opacity: 0.78;
+}
+.mq .mq-entry-title small {
+  white-space: nowrap;
+}
+.mq .mq-entry-title span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mq .mq-entry-title span small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mq button {
+    transition: none;
+  }
+}
+.mq header {
+  padding: 12px 2cqw;
+  margin: 14px 0;
+  background: linear-gradient(115deg, #11336c, #091e49 60%, #18275d);
+  box-shadow: inset 0 1px 0 #91c5ff44;
+  border-color: #41659f;
+}
+.mq .mq-avatar {
+  width: clamp(48px, 5cqw, 66px);
+}
+.mq .mq-ring {
+  padding: 6px;
+}
+.mq .mq-ring b {
+  width: clamp(46px, 5cqw, 65px);
+  font-size: clamp(14px, 1.6cqw, 20px);
+}
+.mq nav {
+  margin-bottom: 16px;
+}
+.mq nav button {
+  padding: 12px 4px;
+}
+.mq .mq-grid {
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.mq .mq-grid article,
+.mq .mq-grid aside {
+  border-radius: 20px;
+  border: 1px solid #3862aa;
+  background: linear-gradient(155deg, #102c60, #081a40 65%);
+  box-shadow: 0 12px 36px #010e3026;
+}
+.mq .mq-grid aside {
+  background:
+    radial-gradient(ellipse at 95% -20%, #542abb77, transparent 55%),
+    linear-gradient(155deg, #152a64, #0a153c);
+  border-color: #6858c7;
+  min-height: 0;
+}
+.mq .mq-top {
+  border: 0;
+  padding-bottom: 0;
+}
+.mq .mq-top p {
+  font-size: 14px;
+}
+.mq .mq-records select {
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #385d96;
+  background-color: #081939;
+}
+.mq-topics {
+  display: grid;
+  gap: 9px;
+}
+.mq-topic {
+  min-width: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #294778;
+  background: #102857;
+}
+.mq-topic[data-active='true'] {
+  border-color: #478dff;
+  background: #071d44;
+}
+.mq .mq-topic-header {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 14px;
+  background: transparent;
+  text-align: left;
+  gap: 11px;
+  font-size: clamp(14px, 1.4cqw, 17px);
+}
+.mq-topic-header small {
+  margin-left: auto;
+  color: #bdcef3;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.mq-topic-header > span,
+.mq-topic-header > svg {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #67ebca;
+  flex: none;
+}
+.mq-topic-header > span {
+  background: #21467d;
+  color: #c2d9ff;
+  font-size: 13px;
+}
+.mq-topic[data-active='true'] .mq-topic-header {
+  background: linear-gradient(110deg, #164999, #16366e);
+}
+.mq-topic[data-active='true'] .mq-topic-header > span {
+  background: #397fff;
+  color: white;
+}
+.mq .mq-topic .mq-line {
+  padding: 11px 14px;
+  font-size: 14px;
+}
+.mq .mq-topic .mq-line b {
+  font-weight: 500;
+  color: #d9e6ff;
+}
+.mq .mq-topic .mq-line[aria-current='step'] {
+  box-shadow: inset 3px 0 #70d9ff;
+  background: #12376c;
+}
+.mq .mq-topic .mq-line[aria-current='step'] b {
+  color: #86dbff;
+}
+.mq .mq-actions .mq-save {
+  box-shadow: none;
+  background: #1654ce;
+  border-color: #467ffe;
+}
+.mq .mq-context {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  color: #c4bcff;
+  font-size: 14px;
+}
+.mq .mq-bubble {
+  background: none;
+  border: none;
+  padding: 2px 0 6px;
+  line-height: 1.35;
+  font-weight: 600;
+  font-size: clamp(18px, 1.9cqw, 24px);
+}
+.mq .mq-intro {
+  padding-bottom: 12px;
+}
+.mq .mq-intro img {
+  height: clamp(74px, 8cqw, 100px);
+}
+.mq aside .mq-next {
+  margin-top: 0;
+  background: linear-gradient(110deg, #4555ef, #7239d6);
+  border: 1px solid #a08cff;
+  box-shadow: inset 0 1px 4px #ffffff33;
+  font-size: 16px;
+}
+.mq aside .mq-controls {
+  margin-top: 3px;
+}
+.mq .mq-answers button {
+  border-color: #405b98;
+  background: #13285a;
+  padding: 13px;
+  font-weight: 500;
+}
+.mq .mq-answers button[aria-pressed='true'] {
+  background: #124653;
+  border-color: #53efc9;
+  box-shadow: none;
+}
+@container (max-width:850px) {
+  .mq .mq-grid article,
+  .mq .mq-grid aside {
+    padding: 12px;
+  }
+  .mq .mq-topic-header {
+    padding: 11px 9px;
+    gap: 6px;
+  }
+  .mq .mq-topic .mq-line {
+    font-size: 13px;
+    padding: 10px 8px;
+  }
+  .mq .mq-top p {
+    display: none;
+  }
+  .mq .mq-context {
+    font-size: 12px;
+  }
+  .mq .mq-grid {
+    gap: 12px;
+  }
+  .mq .mq-answers button {
+    font-size: 14px;
+  }
+  .mq nav button {
+    padding: 10px 3px;
+  }
+  .mq .mq-line b {
+    max-width: 34%;
+  }
+}
+@container (max-width:555px) {
+  .mq .mq-grid {
+    grid-template-columns: 100%;
+  }
+  .mq .mq-grid aside {
+    order: 0;
+  }
+  .mq .mq-grid article {
+    order: 1;
+  }
+}
